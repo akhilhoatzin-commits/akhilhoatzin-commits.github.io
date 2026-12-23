@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { OrbitControls } from './vendor/OrbitControls.js';
-import { mergeGeometries, mergeVertices } from './vendor/BufferGeometryUtils.js';
+import { OrbitControls } from './lib/OrbitControls.js';
+import { mergeGeometries, mergeVertices } from './lib/BufferGeometryUtils.js';
 
 /* ------------------------------------------------------------------ season */
 // The season comes from today's date. To preview one, add ?season=spring
