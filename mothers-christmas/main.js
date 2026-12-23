@@ -58,6 +58,7 @@ function setMenu(open) {
 }
 button.addEventListener('click', () => setMenu(button.getAttribute('aria-expanded') !== 'true'));
 addEventListener('keydown', e => { if (e.key === 'Escape' && menu.classList.contains('open')) { setMenu(false); button.focus(); } });
+menu.addEventListener('click', e => { if (e.target.closest('a')) setMenu(false); });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('header')) setMenu(false); });
 
 /* ----------------------------------------------------------------- helpers */
