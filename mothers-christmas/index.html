@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merry Christmas, Mom</title>
+<meta name="description" content="A little house that changes with the seasons.">
+<meta name="theme-color" content="#24365f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 16 16 4l13 12v13H3z' fill='%23a33a33'/><path d='M1 17 16 3l15 14-3 1L16 8 4 18z' fill='%23fff'/><path d='M11 18h10v8H11z' fill='%23ffc868'/></svg>">
+<link rel="preload" href="fonts/berkshire-swash.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="scene" role="img" aria-label="A 3D house with a family of four in the front window"></canvas>
+
+<header>
+  <button id="menuButton" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+    <span></span><span></span><span></span>
+  </button>
+  <nav id="menu" aria-label="Main" inert>
+    <a href="./" aria-current="page">Home</a>
+  </nav>
+</header>
+
+<main>
+  <h1 id="greeting">Merry Christmas, Mom</h1>
+  <p>Everyone’s home.</p>
+</main>
+<p id="fallback" hidden>This page draws a 3D house, and this browser has 3D graphics turned off. Try opening it in another browser.</p>
+</body>
+</html>
