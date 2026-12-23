@@ -395,7 +395,7 @@ const paper = canvasTex(256, 256, x => { x.fillStyle = '#e6bd88'; x.fillRect(0, 
 paper.wrapS = paper.wrapT = THREE.RepeatWrapping; paper.repeat.set(3.4, 2.6);
 const wallIn = new THREE.MeshStandardMaterial({ map: paper, roughness: .95 });
 const room = group(WX, 0, 0);
-box(3.6, .1, 1.75, mat(0x8a5a38, { snow: 0 }), 0, .4, 3.43, room); box(3.6, 2.7, .05, wallIn, 0, 1.7, 2.56, room);
+box(3.6, .1, 1.75, mat(0x8a5a38, { snow: 0 }), 0, .73, 3.43, room); box(3.6, 2.7, .05, wallIn, 0, 1.7, 2.56, room);
 for (const s of [-1, 1]) box(.04, 2.7, 1.75, wallIn, s * 1.74, 1.7, 3.43, room);
 box(3.6, .05, 1.75, whiteIn, 0, 2.95, 3.43, room);
 const cloth = mat(winter ? 0xb8453d : 0xf0dfc2, { snow: 0, side: THREE.DoubleSide });
@@ -414,56 +414,64 @@ const lamp = new THREE.PointLight(0xffb867, 9 * (.55 + S.glow * .6), 9, 1.6); la
 const fill = new THREE.PointLight(0xffd6a0, 1.1, 4, 1.6); fill.position.set(WX + .2, 1.75, 5.3); scene.add(fill);
 
 /* ------------------------------------------------------------------ family */
-function sweater(base, band) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  x.fillStyle = base; x.fillRect(0, 0, 128, 128); x.fillStyle = band;
-  for (let i = 0; i < 16; i++) { const u = i * 8; x.fillRect(u, 34, 4, 4); x.fillRect(u + 4, 38, 4, 4); x.fillRect(u, 42, 4, 4); x.fillRect(u, 56, 8, 3); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 2; return new THREE.MeshStandardMaterial({ map: t, roughness: 1 });
+// Flat grey silhouettes: the parents on the couch, the kids playing catch.
+const F = .78, SHADE = new THREE.MeshBasicMaterial({ color: 0x55575e, toneMapped: false });
+{ // Couch
+  const c = group(.03, F, 3.02, room), fab = plain(0xe8d6b4, 1), fab2 = plain(0xf1e3c8, 1);
+  const pad = (x, y, z, w, h, d, m) => add(pebble, m, x, y, z, c).scale.set(w / 2, h / 2, d / 2);
+  pad(0, .2, .08, 1.5, .26, .62, fab); pad(0, .5, -.2, 1.5, .72, .2, fab);
+  for (const e of [-1, 1]) { pad(e * .34, .36, .12, .68, .14, .56, fab2); pad(e * .34, .6, -.1, .66, .44, .14, fab2); pad(e * .76, .36, .08, .17, .5, .64, fab); box(.05, .1, .05, plain(0x5b3a25), e * .7, .04, .3, c); }
 }
-const people = [];
-function person({ x, z, floor, tall, skin, hair, style, top, turn = 0, wave = 0, hat }) {
-  const g = group(x, floor, z, room), k = tall, head = .135 + .045 * (1 - (tall - 1) / .8 * .4), sk = plain(skin), hr = plain(hair, .6);
-  g.rotation.y = turn; g.scale.setScalar(1.12);
-  const bodyH = k - head * 2.15, w = .1 + k * .068;
-  const pts = [[.0, 0], [w * .95, 0], [w * .98, bodyH * .45], [w * .92, bodyH * .7], [w * 1.02, bodyH * .86], [w * .8, bodyH * .95], [w * .36, bodyH], [0, bodyH]].map(p => new THREE.Vector2(...p));
-  const torso = add(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(30), 28), top, 0, 0, 0, g); torso.scale.z = .68;
-  add(new THREE.CylinderGeometry(w * .3, w * .36, .12, 14), sk, 0, bodyH + .02, 0, g);
-  const h = group(0, bodyH + head * .98, .01, g);
-  add(new THREE.SphereGeometry(head, 28, 22), sk, 0, 0, 0, h).scale.set(.92, 1.06, .94);
-  const dark = plain(0x2a1a14, .3), R = head;
-  for (const s of [-1, 1]) {
-    add(new THREE.SphereGeometry(R * .105, 12, 10), dark, s * R * .34, R * .08, R * .86, h).scale.y = 1.25;
-    add(new THREE.SphereGeometry(R * .2, 12, 10), sk, s * R * .92, 0, 0, h);
-    const ch = add(new THREE.SphereGeometry(R * .17, 12, 10), plain(C(skin).lerp(C(0xe0563f), .35)), s * R * .52, -R * .24, R * .72, h); ch.scale.z = .4;
-    const br = add(new THREE.CapsuleGeometry(R * .035, R * .2, 3, 6).rotateZ(Math.PI / 2), hr, s * R * .35, R * .34, R * .86, h); br.rotation.z = -s * .12;
-  }
-  add(new THREE.SphereGeometry(R * .11, 10, 8), sk, 0, -R * .1, R * .94, h);
-  const smile = add(new THREE.TorusGeometry(R * .3, R * .045, 6, 18, Math.PI * .8), plain(0x8c2f2a), 0, -R * .24, R * .82, h); smile.rotation.z = Math.PI * 1.1;
-  // Hair
-  const cap = add(new THREE.SphereGeometry(R * 1.1, 28, 18, 0, 6.3, 0, Math.PI * .52), hr, 0, R * .1, -R * .1, h); cap.rotation.x = -.42;
-  if (style === 'long') { const b = add(new THREE.CapsuleGeometry(R * .88, R * 1.3, 8, 18), hr, 0, -R * .72, -R * .42, h); b.scale.z = .62; for (const s of [-1, 1]) add(new THREE.CapsuleGeometry(R * .22, R * 1.35, 6, 10), hr, s * R * .92, -R * .62, R * .02, h); }
-  if (style === 'pigtails') for (const s of [-1, 1]) { add(new THREE.SphereGeometry(R * .36, 14, 12), hr, s * R * 1.18, -R * .1, -R * .1, h).scale.y = 1.5; add(new THREE.SphereGeometry(R * .15, 10, 8), plain(0xc93b3b), s * R * 1.0, R * .34, -R * .08, h); }
-  if (style === 'short') add(new THREE.SphereGeometry(R * .5, 14, 10), hr, R * .22, R * .84, R * .42, h).scale.set(1.4, .5, .8);
-  if (hat) {
-    add(new THREE.ConeGeometry(R * .98, R * 1.6, 20), plain(0xc22f2c), 0, R * 1.35, -R * .12, h).rotation.z = -.2;
-    const t = add(new THREE.TorusGeometry(R * .92, R * .2, 10, 24), plain(0xfffaf0), 0, R * .66, -R * .04, h); t.rotation.x = Math.PI / 2 - .2;
-    add(new THREE.SphereGeometry(R * .24, 12, 10), plain(0xfffaf0), R * .2, R * 2.15, -R * .12, h);
-  }
-  // Arms
-  for (const s of [-1, 1]) {
-    const arm = group(s * w * .95, bodyH * .86, 0, g), len = k * .19, up = wave === s;
-    add(new THREE.CapsuleGeometry(w * .27, len, 6, 12).translate(0, -len / 2, 0), top, 0, 0, 0, arm);
-    const fore = group(0, -len, 0, arm); add(new THREE.CapsuleGeometry(w * .24, len * .85, 6, 12).translate(0, -len / 2, 0), top, 0, 0, 0, fore);
-    add(new THREE.SphereGeometry(w * .33, 12, 10), sk, 0, -len * 1.12, 0, fore);
-    arm.rotation.z = s * (up ? .75 : .16); if (up) { arm.rotation.x = -.35; fore.rotation.z = s * 2.0; people.push({ fore, s }); }
-  }
-  people.push({ h, o: x * 5 });
+const shape = (geo, x, y, z, g) => { const m = add(geo, SHADE, x, y, z, g); m.castShadow = m.receiveShadow = false; return m; };
+const limb = (a, b, r1, r2, g) => { // a rounded, tapering limb from a to b
+  const A = V(...a), d = V(...b).sub(A), m = shape(new THREE.CylinderGeometry(r2, r1, d.length(), 16), 0, 0, 0, g); m.quaternion.setFromUnitVectors(UP, d.clone().normalize()); m.position.copy(A).addScaledVector(d, .5);
+  shape(new THREE.SphereGeometry(r1, 16, 12), ...a, g); shape(new THREE.SphereGeometry(r2, 16, 12), ...b, g);
+};
+const oval = (x, y, z, a, b, c, g) => { const m = shape(new THREE.SphereGeometry(1, 24, 18), x, y, z, g); m.scale.set(a, b, c); return m; };
+
+const heads = [];
+function parent(x, s, long) { // s: which side the other parent is on
+  const g = group(x, F + .43, 3.12, room), w = long ? .9 : 1;
+  oval(0, .06, 0, .155 * w, .12, .13, g); limb([0, .08, 0], [s * .01, .34, -.02], .125 * w, .14 * w, g); limb([-.125 * w, .39, -.02], [.125 * w, .39, -.02], .06, .06, g); limb([s * .01, .4, -.02], [s * .02, .52, 0], .046, .042, g);
+  for (const e of [-1, 1]) { const kx = e * .1 + s * .03; limb([e * .08, .04, .04], [kx, .05, .4], .078 * w, .06, g); limb([kx, .05, .4], [kx + e * .01, -.36, .42], .056, .038, g); oval(kx + e * .015, -.39, .47, .042, .035, .085, g); }
+  const h = group(s * .025, .635, .01, g); h.rotation.z = -s * .13; heads.push({ h, z: -s * .13, o: x * 5 });
+  oval(0, 0, 0, .092, .115, .1, h);
+  if (long) { oval(0, .025, -.02, .112, .112, .11, h); for (const e of [-1, 1]) limb([e * .085, .03, -.02], [e * .1, -.17, -.02], .036, .026, h); }
+  else { oval(.01, .055, -.01, .103, .083, .105, h); for (const e of [-1, 1]) oval(e * .094, -.005, 0, .016, .028, .02, h); }
+  return g;
 }
-const F = .45;
-person({ x: -.5, z: 3.5, floor: F, tall: 1.6, skin: 0xb98058, hair: 0x2a1c17, style: 'short', top: sweater('#2f5d4a', '#f2e6cf'), turn: .1 });
-person({ x: .3, z: 3.5, floor: F, tall: 1.5, skin: 0xc08a62, hair: 0x33201a, style: 'long', top: sweater('#b4403a', '#fbeed8'), turn: 0 });
-person({ x: -.13, z: 3.98, floor: F + .1, tall: 1.02, skin: 0xbd855c, hair: 0x2a1c17, style: 'short', top: sweater('#d8a43c', '#7d2f2a'), turn: .05, hat: christmas });
-person({ x: .62, z: 3.98, floor: F + .1, tall: .94, skin: 0xc08a62, hair: 0x33201a, style: 'pigtails', top: sweater('#3f6fa3', '#ffffff'), turn: -.1, wave: 1 });
+const dad = parent(-.22, 1, false), mom = parent(.26, -1, true);
+limb([.15, .39, -.03], [.36, .4, -.09], .05, .042, dad); limb([.36, .4, -.09], [.62, .33, -.04], .042, .036, dad); // arm around Mom
+limb([-.17, .38, 0], [-.23, .17, .06], .05, .042, dad); limb([-.23, .17, .06], [-.11, .1, .22], .04, .033, dad);
+for (const e of [-1, 1]) { limb([e * .15, .37, 0], [e * .19, .17, .08], .044, .037, mom); limb([e * .19, .17, .08], [e * .03, .1, .22], .035, .03, mom); }
+
+const kids = [];
+function kid(x, face, k, girl) { // drawn facing +x, then turned
+  const g = group(x, F, 3.98, room); g.scale.set(k * face, k, k);
+  for (const [hx, fx, z] of [[.02, .15, .05], [-.02, -.15, -.05]]) { const kn = [(hx + fx) / 2 + .045, .26, z]; limb([hx, .5, z], kn, .062, .048, g); limb(kn, [fx, .05, z], .046, .034, g); oval(fx + .045, .03, z, .085, .032, .04, g); }
+  oval(0, .52, 0, .088, .085, .1, g); limb([0, .52, 0], [.02, .77, 0], .083, .08, g); limb([.02, .8, 0], [.028, .9, 0], .038, .036, g);
+  if (girl) { const sk = shape(new THREE.CylinderGeometry(.085, .17, .24, 20), 0, .49, 0, g); sk.scale.z = .9; }
+  oval(.04, 1.0, 0, .108, .118, .1, g); oval(.147, .985, 0, .018, .016, .016, g); oval(.02, 1.035, 0, .118, .1, .108, g);
+  if (girl) { oval(-.115, 1.07, 0, .035, .035, .035, g); limb([-.13, 1.06, 0], [-.2, .9, 0], .042, .02, g); } else oval(.095, 1.09, 0, .05, .035, .07, g);
+  const arms = [.075, -.075].map(z => { const a = group(.02, .8, z, g); limb([0, 0, 0], [.17, -.035, 0], .038, .033, a); limb([.17, -.035, 0], [.34, .01, -z * .35], .031, .026, a); oval(.37, .015, -z * .4, .034, .03, .022, a); return a; });
+  kids.push({ g, arms, x, face, k });
+}
+kid(-.8, 1, 1.0, false); kid(1.06, -1, .92, true);
+const ball3 = add(new THREE.SphereGeometry(.078, 24, 18), new THREE.MeshStandardMaterial({ color: 0xe03a33, emissive: 0x6b1210, roughness: .5 }), 0, 0, 3.98, room); ball3.castShadow = false;
+// One toss: wind up, release, a high arc, catch, then the other way.
+const REST = .12, UPSWING = .95, mix = (a, b, f) => a + (b - a) * f;
+const hand = (c, a) => [c.x + c.face * c.k * (.02 + .41 * Math.cos(a)), F + c.k * (.83 + .41 * Math.sin(a))];
+function playCatch(t) {
+  const turn = t / 1.5, from = kids[Math.floor(turn) % 2], to = kids[(Math.floor(turn) + 1) % 2], p = turn % 1, hold = .36;
+  let a, b = REST;
+  if (p < hold) { const q = p / hold; a = q < .55 ? mix(REST, -.55, smooth(0, .55, q)) : mix(-.55, UPSWING, smooth(.55, 1, q)); const h = hand(from, a); ball3.position.x = h[0]; ball3.position.y = h[1]; }
+  else {
+    const q = (p - hold) / (1 - hold), h0 = hand(from, UPSWING), h1 = hand(to, REST); a = mix(UPSWING, REST, smooth(.1, .8, q)); b = REST + .3 * Math.sin(Math.PI * q);
+    ball3.position.x = mix(h0[0], h1[0], q); ball3.position.y = mix(h0[1], h1[1], q) + 4 * .24 * q * (1 - q); ball3.rotation.z = -from.face * q * 5;
+  }
+  from.arms.forEach(m => m.rotation.z = a); to.arms.forEach(m => m.rotation.z = b);
+  from.g.rotation.z = from.face * -.06 * Math.max(0, a); to.g.rotation.z = 0;
+}
 
 /* ---------------------------------------------------- porch, door, windows */
 box(4.06, .26, 1.66, mat(0x7d5a40), 2.05, .2, 3.36);
@@ -626,10 +634,10 @@ if (christmas) {
   caneTex.wrapS = caneTex.wrapT = THREE.RepeatWrapping; caneTex.repeat.set(7, 1); const caneMat = new THREE.MeshStandardMaterial({ map: caneTex, roughness: .3 });
 
   const tx = -6.7, tz = 3.6, ty = height(tx, tz), top = christmasTree(tx, ty, tz, 4.6, 1.55, 19, 13, true);
-  christmasTree(WX - 1.1, F, 3.32, 1.72, .46, 11, 9, false);
+  christmasTree(WX - 1.12, F, 3.2, 1.4, .36, 11, 9, false);
   // Faceted star
   const star = (x, y, z, s) => { const pos = [], P = i => { const a = i / 10 * 6.283 + Math.PI / 2, r = i % 2 ? .42 : 1; return [Math.cos(a) * r, Math.sin(a) * r, 0]; }; for (let i = 0; i < 10; i++) { pos.push(0, 0, .3, ...P(i), ...P(i + 1), 0, 0, -.3, ...P(i + 1), ...P(i)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = add(g, new THREE.MeshStandardMaterial({ color: 0xffc94d, emissive: 0xffa62e, emissiveIntensity: .75, roughness: .25, metalness: .3 }), x, y, z); m.scale.setScalar(s); glow(x, y, z + .1, 0xffcf6b, s * 5); };
-  star(tx, top + .24, tz, .32); star(WX - 1.1, F + 1.8, 3.34, .1);
+  star(tx, top + .24, tz, .32); star(WX - 1.12, F + 1.47, 3.22, .085);
   { const l = new THREE.PointLight(0xffb070, 6, 5, 1.7); l.position.set(tx + .6, ty + 1.2, tz + 2.2); scene.add(l); }
   // Presents under the tree
   const skirt = add(new THREE.CylinderGeometry(1.15, 1.25, .05, 48), plain(0xa82a2c, 1), tx, ty + .03, tz); skirt.castShadow = false; add(new THREE.TorusGeometry(1.2, .055, 8, 60).rotateX(Math.PI / 2), plain(0xfffaf0, 1), tx, ty + .05, tz);
@@ -746,7 +754,7 @@ if (renderer) {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), .1); if (!still) t += dt;
     time.value = t; sky.material.uniforms.t.value = t;
-    for (const p of people) { if (p.fore) p.fore.rotation.z = p.s * (2.15 + .32 * Math.sin(t * 4.2 + p.s)); else { p.h.rotation.z = .05 * Math.sin(t * .9 + p.o); p.h.rotation.y = .12 * Math.sin(t * .5 + p.o); } }
+    playCatch(t); for (const p of heads) p.h.rotation.z = p.z + .035 * Math.sin(t * .7 + p.o);
     lamp.intensity = 9 * (.55 + S.glow * .6) * (1 + .03 * Math.sin(t * 3.1) + .02 * Math.sin(t * 7.7));
     if (!touched && !still) { const a = .2 + .07 * Math.sin((t - 30) * .12), o = camera.position.clone().sub(controls.target), r = Math.hypot(o.x, o.z); camera.position.set(controls.target.x + Math.sin(a) * r, camera.position.y, controls.target.z + Math.cos(a) * r); }
     // Zooming in heads for the family in the window.
