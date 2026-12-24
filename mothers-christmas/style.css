@@ -73,7 +73,7 @@ main p { margin: .5rem 0 0; font-size: clamp(1.1rem, 1.6vw, 1.35rem); }
 #menu a[aria-current] { background: rgba(255, 255, 255, .14); } #menu a + a { margin-top: .3rem; }
 body:has(#list[open]) main { visibility: hidden; }
 
-/* Chat between Mom's page and Dad's page */
+/* Chat between Mama's page and Dada's page */
 #chat { width: min(31rem, 100vw); max-width: none; max-height: none; height: min(46rem, 100dvh); margin: auto; padding: 1rem; border: 0; background: none; color: #f3ead6; }
 #chat::backdrop { background: rgba(14, 22, 48, .55); }
 .chat-card { display: flex; flex-direction: column; height: 100%; overflow: hidden; border-radius: 1.1rem; background: linear-gradient(#223563, #2b3f70 45%, #34487a); box-shadow: 0 18px 40px rgba(6, 10, 26, .5); }
@@ -84,7 +84,7 @@ body:has(#list[open]) main { visibility: hidden; }
 .chat-top h2 { margin: 0; font: 400 1.9rem/1.1 "Berkshire Swash", Georgia, serif; color: #fff4dc; }
 #closeChat { position: absolute; right: .8rem; bottom: .55rem; width: 2.6rem; height: 2.6rem; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff4dc; font: 500 2rem/1 "Alegreya Sans", sans-serif; cursor: pointer; } #closeChat:hover { background: rgba(255, 255, 255, .14); }
 .chat-room { display: flex; flex-direction: column; flex: 1; min-height: 0; } .chat-room[hidden], .chat-lock[hidden] { display: none; }
-#chatStatus { flex: none; margin: 0; padding: 0 1.4rem .7rem; background: #1b2a52; color: #c4cfec; font-size: 1rem; line-height: 1.3; } #chatStatus.up::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: 50%; background: #5fe09a; }
+#chatStatus { flex: 1; margin: 0; color: #c4cfec; font-size: 1rem; line-height: 1.3; } #chatStatus.up::before { content: ""; display: inline-block; width: .6rem; height: .6rem; margin-right: .45rem; border-radius: 50%; background: #5fe09a; }
 #messages { flex: 1; min-height: 0; margin: 0; padding: .9rem 1rem 1.1rem; list-style: none; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .35rem; }
 #messages > :first-child { margin-top: auto; }
 .msg { max-width: 82%; padding: .5rem .85rem .4rem; border-radius: 1rem; overflow-wrap: anywhere; } .msg b { display: block; font: 400 1.05rem/1.3 "Berkshire Swash", Georgia, serif; }
@@ -103,3 +103,18 @@ body:has(#chat[open]) main { visibility: hidden; }
 @media (max-width: 600px) { #chat { padding: 0; height: 100dvh; } .chat-card { border-radius: 0; } }
 @media (prefers-reduced-motion: reduce) { .bulbs i { animation: none; } }
 #chat:focus, #list:focus { outline: 0; }
+
+/* Mrs. Claus, the peacemaker */
+.chat-bar { flex: none; display: flex; align-items: center; gap: 1rem; padding: 0 1rem .7rem 1.4rem; background: #1b2a52; }
+#helperButton { flex: none; padding: .35rem .9rem; border: 0; border-radius: .7rem; background: #f6e6c0; color: #7c1b20; font: 400 1.05rem/1.3 "Berkshire Swash", Georgia, serif; cursor: pointer; } #helperButton:hover { background: #fff3d6; }
+#chat [hidden] { display: none !important; }
+#helperPanel { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: flex-start; gap: .9rem; padding: 1.2rem 1.4rem 1.4rem; font-size: 1.12rem; } #helperPanel p { margin: 0; }
+#helperPanel button, #geminiForm button { font: 500 1.1rem/1.3 "Alegreya Sans", sans-serif; cursor: pointer; } .gold, .pair button { padding: .6rem 1.1rem; border: 0; border-radius: .8rem; background: #ffc94a; color: #33200f; }
+.switch { display: flex; align-items: flex-start; gap: .6rem; cursor: pointer; } .switch input { flex: none; width: 1.35rem; height: 1.35rem; margin: .1rem 0 0; accent-color: #ffc94a; }
+#geminiForm { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: .6rem; padding-top: .9rem; border-top: 1px solid rgba(255, 255, 255, .2); } .pair { display: flex; gap: .6rem; width: 100%; } #geminiKey { flex: 1; min-width: 0; padding: .55rem .8rem; border: 0; border-radius: .7rem; background: #fff6e2; color: #33200f; font: 500 1.05rem/1.3 "Alegreya Sans", sans-serif; } #geminiKey::placeholder { color: #7b6450; opacity: 1; }
+.plain { padding: .2rem 0; border: 0; background: none; color: #ffdc8a; text-decoration: underline; text-underline-offset: 3px; font: 500 1.1rem/1.3 "Alegreya Sans", sans-serif; cursor: pointer; }
+.about { align-self: center; max-width: 22rem; text-align: center; color: #d2dcf5; font-size: .95rem; line-height: 1.35; }
+.msg.helper { align-self: center; max-width: 92%; margin: .7rem 0; padding: .7rem 1.1rem .6rem; border-radius: .9rem; background: #f6e6c0; color: #3b2415; } .msg.helper b { color: #97191f; font-size: 1.2rem; }
+.calm { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; } .calm button { padding: .4rem .85rem; border: 0; border-radius: .7rem; background: #2f6b48; color: #fff8e6; font: 500 1.02rem/1.3 "Alegreya Sans", sans-serif; cursor: pointer; } .calm button:hover { background: #245639; }
+#breathe { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.6rem; padding: 1rem; } #breathe p { margin: 0; font: 400 1.7rem/1.2 "Berkshire Swash", Georgia, serif; }
+.ornament { width: 9rem; height: 9rem; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #ffb3a4, #d2383a 34%, #8a171d 78%); box-shadow: 0 0 50px rgba(255, 120, 90, .4); transform: scale(.7); } .ornament.in { transform: scale(1.3); transition: transform 4s ease-in-out; } .ornament.out { transform: scale(.7); transition: transform 6s ease-in-out; }

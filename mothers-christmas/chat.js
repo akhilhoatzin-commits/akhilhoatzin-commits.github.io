@@ -1,14 +1,15 @@
-// The chat between Mom's page and Dad's page.
+// The chat between Mama's page and Dada's page.
 //
 // GitHub Pages can't store messages, so they travel through free public relays
 // (the Nostr network). Every message is encrypted and signed on this device with
 // a key that comes from the family's private link. The key is never uploaded and
 // is not in this repository: without the link, messages can't be read or sent.
 import { schnorr } from './lib/schnorr.min.js';
+import { readMood, peaceMessage, checkKey } from './helper.js?v=6';
 
 const RELAYS = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.snort.social', 'wss://relay.ditto.pub', 'wss://offchain.pub'];
 const KIND = 30078, HISTORY = 400;
-const me = document.documentElement.dataset.who === 'dad' ? 'dad' : 'mom', NAMES = { mom: 'Mom', dad: 'Dad' }, other = me === 'mom' ? 'dad' : 'mom';
+const me = document.documentElement.dataset.who === 'dad' ? 'dad' : 'mom', NAMES = { mom: 'Mama', dad: 'Dada', helper: 'Mrs. Claus' }, other = me === 'mom' ? 'dad' : 'mom';
 
 const store = {
   get(k, fallback) { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } },
@@ -28,12 +29,25 @@ document.body.insertAdjacentHTML('beforeend', `
     <div class="chat-top">
       <svg class="strand" viewBox="0 0 400 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8q50 34 100 6t100 6 100-6 100-6" fill="none" stroke="#0d1733" stroke-width="2.500" vector-effect="non-scaling-stroke"/></svg>
       <div class="bulbs" aria-hidden="true">${[22, 28, 24, 17, 24, 29, 24, 17, 22].map((y, i) => `<i style="left:${6 + i * 11}%;top:${y - 3}px;--c:${['#ff5a4a', '#ffc94a', '#4fdc8a', '#5fb2ff'][i % 4]};--d:${i * .37}s"></i>`).join('')}</div>
-      <h2 id="chatTitle">Mom &amp; Dad’s chat</h2>
+      <h2 id="chatTitle">Mama &amp; Dada’s chat</h2>
       <button id="closeChat" type="button" aria-label="Close chat">×</button>
     </div>
     <div class="chat-room" hidden>
-      <p id="chatStatus" role="status"></p>
+      <div class="chat-bar"><p id="chatStatus" role="status"></p><button id="helperButton" type="button" aria-expanded="false" aria-controls="helperPanel">Mrs. Claus</button></div>
+      <section id="helperPanel" aria-label="Mrs. Claus" hidden>
+        <p><b>Mrs. Claus is an AI peacemaker.</b> She notices when a conversation gets tense and offers a calm next step. She doesn’t take sides.</p>
+        <button id="helpNow" class="gold" type="button">Ask her to step in now</button>
+        <label class="switch"><input id="helperOn" type="checkbox"> Step in by herself when things get tense</label>
+        <p class="fine">Your messages are never sent to Google. If Gemini is connected, it gets only a general note, such as “tense, about chores.”</p>
+        <form id="geminiForm">
+          <p id="geminiState"></p>
+          <div class="pair"><input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a Gemini API key" aria-label="Gemini API key"><button type="submit">Connect</button></div>
+          <button id="geminiOff" class="plain" type="button">Disconnect Gemini</button>
+        </form>
+        <button id="helperBack" class="plain" type="button">Back to the chat</button>
+      </section>
       <ol id="messages" role="log" aria-label="Messages" tabindex="0"></ol>
+      <div id="breathe" hidden><div class="ornament" aria-hidden="true"></div><p id="breatheText" role="status"></p><button id="breatheStop" class="plain" type="button">Back to the chat</button></div>
       <form id="chatForm">
         <textarea id="chatText" rows="1" maxlength="1000" placeholder="Message ${NAMES[other]}" aria-label="Message ${NAMES[other]}" enterkeyhint="send"></textarea>
         <button type="submit">Send</button>
@@ -70,7 +84,8 @@ async function open(e) { // check the signature, then decrypt
   const id = hex(await sha(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content])));
   if (id !== e.id || !schnorr.verify(bytes(e.sig), bytes(id), bytes(e.pubkey))) return null;
   const raw = unb64(e.content), m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, keys.aes, raw.slice(12))));
-  return NAMES[m.from] && typeof m.text === 'string' && Number.isFinite(m.at) ? { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at } : null;
+  if (!NAMES[m.from] || typeof m.text !== 'string' || !Number.isFinite(m.at)) return null;
+  const got = { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at }; if (['set', 'break'].includes(m.type)) got.type = m.type; if (typeof m.on === 'boolean') got.on = m.on; if (typeof m.key === 'string') got.key = m.key.slice(0, 300); if (m.serious) got.serious = true; return got;
 }
 
 /* ------------------------------------------------------------------ relays */
@@ -94,36 +109,58 @@ function connect(url) {
 const wake = () => { if (keys && !document.hidden) RELAYS.forEach(u => { sockets.get(u).wait = 1500; connect(u); }); };
 document.addEventListener('visibilitychange', wake); addEventListener('online', wake);
 
-const save = () => { const all = sorted().slice(-HISTORY); store.set(cache, all); store.set(cache + '-outbox', outbox); };
+const save = () => { const all = sorted(), kept = [...all.filter(m => m.type === 'set').slice(-20), ...all.filter(m => m.type !== 'set').slice(-HISTORY)]; store.set(cache, kept); store.set(cache + '-outbox', outbox); };
 const sorted = () => [...messages.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
 function receive(m) { const mine = messages.get(m.id); if (mine && !mine.waiting) return; messages.set(m.id, m); outbox = outbox.filter(e => e.id !== m.id); save(); draw(); }
 function delivered(id) { const m = messages.get(id); if (!m?.waiting) return; delete m.waiting; outbox = outbox.filter(e => e.id !== id); save(); draw(); }
-async function send(text) {
+async function send(text, extra = {}, from = me) {
   const at = Date.now(), iv = crypto.getRandomValues(new Uint8Array(12));
-  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.aes, enc.encode(JSON.stringify({ from: me, text, at }))));
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.aes, enc.encode(JSON.stringify({ from, text, at, ...extra }))));
   const all = new Uint8Array(12 + body.length); all.set(iv); all.set(body, 12);
   const e = await sign(KIND, [['d', hex(crypto.getRandomValues(new Uint8Array(16)))]], b64(all));
-  messages.set(e.id, { id: e.id, from: me, text, at, waiting: true }); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
+  messages.set(e.id, { id: e.id, from, text, at, ...extra, waiting: true }); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
+}
+
+/* -------------------------------------------------------------- Mrs. Claus */
+// Her settings are shared by both pages, encrypted like any other message.
+const talk = () => sorted().filter(m => !m.type && m.from !== 'helper'), lastHelp = () => sorted().filter(m => m.from === 'helper').at(-1);
+const setting = k => sorted().filter(m => m.type === 'set' && m[k] !== undefined).at(-1)?.[k];
+const helperOn = () => setting('on') ?? true, geminiKey = () => setting('key') || '';
+let thinking = false, timer;
+async function stepIn(asked) {
+  if (thinking || (!asked && !helperOn())) return;
+  const now = Date.now(), last = lastHelp(), recent = talk().filter(m => now - m.at < 45 * 60e3), since = recent.filter(m => !last || m.at > last.at);
+  const mood = readMood((asked ? recent : since).slice(-10)), again = !!last && now - last.at < 45 * 60e3;
+  if (!asked && !((mood.tense || mood.danger) && (!again || since.length >= 5 || mood.danger))) return;
+  thinking = true; draw(true);
+  try { const m = await peaceMessage(geminiKey(), mood, again), newer = lastHelp(); if (asked || !newer || newer === last) { thinking = false; await send(m.text, m.serious ? { serious: true } : {}, 'helper'); } } finally { thinking = false; draw(); }
 }
 
 /* ----------------------------------------------------------------- drawing */
 const day = t => { const d = new Date(t), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1); return d.toDateString() === n.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }); };
+const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 function draw(jump) {
-  const atEnd = jump || log.scrollHeight - log.scrollTop - log.clientHeight < 80, list = sorted(), out = []; let last = '', who = '';
+  const atEnd = jump || log.scrollHeight - log.scrollTop - log.clientHeight < 80, list = sorted().filter(m => m.type !== 'set'), out = [], help = list.filter(m => m.from === 'helper').at(-1); let last = '', who = '';
+  out.push(el('li', 'about', helperOn() ? 'Mrs. Claus, an AI helper, may step in here if things get tense.' : 'Mrs. Claus is turned off.'));
   for (const m of list) {
     const d = day(m.at); if (d !== last) { out.push(el('li', 'day', d)); last = d; who = ''; }
-    const li = el('li', `msg ${m.from} ${m.from === me ? 'mine' : 'theirs'}`); if (m.from !== who) li.append(el('b', '', NAMES[m.from])); who = m.from;
-    li.append(el('p', '', m.text), el('small', '', m.waiting ? 'Sending…' : new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))); out.push(li);
+    if (m.type === 'break') { out.push(el('li', 'day', `${NAMES[m.from]} is taking a break and will be back around ${clock(m.at + 20 * 60e3)}.`)); who = ''; continue; }
+    const li = el('li', `msg ${m.from} ${m.from === 'helper' ? '' : m.from === me ? 'mine' : 'theirs'}`); if (m.from !== who) li.append(el('b', '', NAMES[m.from])); who = m.from;
+    li.append(el('p', '', m.text), el('small', '', m.waiting ? 'Sending…' : clock(m.at)));
+    if (m === help && !m.serious && Date.now() - m.at < 60 * 60e3) { const row = el('div', 'calm'), a = el('button', '', 'Breathe for a minute'), b = el('button', '', 'Take a 20-minute break'); a.type = b.type = 'button'; a.addEventListener('click', breathe); b.addEventListener('click', () => send('', { type: 'break' })); row.append(a, b); li.append(row); }
+    out.push(li);
   }
-  if (!out.length) out.push(el('li', 'empty', `No messages yet. Say Merry Christmas to ${NAMES[other]}.`));
+  if (thinking) out.push(el('li', 'day', 'Mrs. Claus is thinking…'));
+  if (!list.length) out.push(el('li', 'empty', `No messages yet. Say Merry Christmas to ${NAMES[other]}.`));
   log.replaceChildren(...out); if (atEnd) log.scrollTop = log.scrollHeight;
-  unread();
+  unread(); panel();
 }
+function panel() { $('helperOn').checked = helperOn(); const on = !!geminiKey(); if (!$('geminiState').dataset.busy) $('geminiState').textContent = on ? 'Gemini is connected, so she writes a fresh message each time.' : 'Gemini isn’t connected, so she uses her built-in messages.'; $('geminiForm').querySelector('.pair').hidden = on; $('geminiOff').hidden = !on; }
 function unread() {
   if (!keys) return; const key = `${cache}-read-${me}`, newest = Math.max(0, ...[...messages.values()].map(m => m.at));
   if (dialog.open && !document.hidden) store.set(key, newest);
-  const seen = store.get(key, 0), n = [...messages.values()].filter(m => m.from === other && m.at > seen).length;
+  const seen = store.get(key, 0), n = [...messages.values()].filter(m => m.from === other && m.type !== 'set' && m.at > seen).length;
   link.dataset.count = n || ''; link.setAttribute('aria-label', n ? `Chat, ${n} new` : 'Chat'); menuButton.classList.toggle('has-news', n > 0);
 }
 function status() { const up = [...sockets.values()].some(s => s.ready); $('chatStatus').textContent = up ? 'Connected' : navigator.onLine === false ? 'You’re offline. Messages will send when you’re back.' : 'Connecting…'; $('chatStatus').classList.toggle('up', up); }
@@ -132,11 +169,34 @@ function status() { const up = [...sockets.values()].some(s => s.ready); $('chat
 const grow = () => { field.style.height = 'auto'; field.style.height = Math.min(field.scrollHeight, 130) + 'px'; };
 field.addEventListener('input', grow);
 field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit(); } });
-$('chatForm').addEventListener('submit', e => { e.preventDefault(); const text = field.value.trim(); if (!text) return; field.value = ''; grow(); send(text); field.focus(); });
+$('chatForm').addEventListener('submit', e => { e.preventDefault(); const text = field.value.trim(); if (!text) return; field.value = ''; grow(); send(text).then(() => { clearTimeout(timer); timer = setTimeout(stepIn, 2500); }); field.focus(); });
+
+const show = on => { $('helperPanel').hidden = !on; log.hidden = on; $('chatForm').hidden = on; $('helperButton').setAttribute('aria-expanded', on); if (on) stopBreathing(); else log.scrollTop = log.scrollHeight; };
+$('helperButton').addEventListener('click', () => show($('helperPanel').hidden)); $('helperBack').addEventListener('click', () => { show(false); field.focus(); });
+$('helpNow').addEventListener('click', () => { show(false); stepIn(true); });
+$('helperOn').addEventListener('change', e => send('', { type: 'set', on: e.target.checked }));
+$('geminiForm').addEventListener('submit', async e => {
+  e.preventDefault(); const box = $('geminiKey'), key = box.value.trim(), state = $('geminiState'); if (!key) return;
+  const say = t => { state.dataset.busy = 1; state.textContent = t; }; say('Checking the key with Google…');
+  const { text, error } = await checkKey(key);
+  if (!text && error !== 429) return say([400, 401, 403].includes(error) ? 'Google didn’t accept that key. Check that you copied all of it.' : 'Couldn’t reach Gemini. Try again in a minute.');
+  box.value = ''; delete state.dataset.busy; await send('', { type: 'set', key });
+});
+$('geminiOff').addEventListener('click', () => send('', { type: 'set', key: '' }));
+
+// One minute of slow breathing: in for 4 seconds, out for 6
+let breath;
+function stopBreathing() { clearTimeout(breath); if ($('breathe').hidden) return; $('breathe').hidden = true; log.hidden = false; $('chatForm').hidden = false; log.scrollTop = log.scrollHeight; }
+function breathe() {
+  $('breathe').hidden = false; log.hidden = true; $('chatForm').hidden = true; const ball = $('breathe').firstElementChild; let n = 0;
+  const step = () => { if (n === 12) { $('breatheText').textContent = 'Nicely done.'; breath = setTimeout(stopBreathing, 2500); return; } const inward = n++ % 2 === 0; ball.className = 'ornament ' + (inward ? 'in' : 'out'); $('breatheText').textContent = inward ? 'Breathe in' : 'Breathe out slowly'; breath = setTimeout(step, inward ? 4000 : 6000); };
+  ball.className = 'ornament'; requestAnimationFrame(step);
+}
+$('breatheStop').addEventListener('click', stopBreathing);
 $('keyForm').addEventListener('submit', e => { e.preventDefault(); const code = codeIn($('keyText').value.trim()); if (!code) { $('keyError').textContent = 'That doesn’t look like the family link. Copy the whole link and paste it again.'; return; } secret = code; store.set('family-key', code); unlock(); });
 const clean = () => location.pathname + location.search;
 function sync() { const on = location.hash === '#chat'; if (on && !dialog.open) { dialog.showModal(); draw(true); (keys ? field : $('keyText')).focus(); } else if (!on && dialog.open) dialog.close(); }
-dialog.addEventListener('close', () => { if (location.hash === '#chat') { history.replaceState(null, '', clean()); dispatchEvent(new Event('hashchange')); } });
+dialog.addEventListener('close', () => { if (keys) show(false); stopBreathing(); if (location.hash === '#chat') { history.replaceState(null, '', clean()); dispatchEvent(new Event('hashchange')); } });
 dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 $('closeChat').addEventListener('click', () => dialog.close());
 addEventListener('hashchange', () => { const code = location.hash.startsWith('#family=') && codeIn(location.hash); if (code) { store.set('family-key', code); location.replace(clean()); return; } sync(); });

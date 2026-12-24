@@ -9,28 +9,28 @@ const now = new Date(), month = now.getMonth();
 const asked = new URLSearchParams(location.search).get('season');
 const SEASONS = {
   winter: {
-    greeting: 'Happy winter, Mom',
+    greeting: 'Happy winter, Mama',
     top: 0x1c2f63, mid: 0x6a82bd, low: 0xf3b9a0, clouds: .35, stars: 1,
     fog: 0x8f9fcb, fogFar: 150, sun: 0xffc9ae, sunI: 2.3, sunPos: [-17, 12, 13],
     hemiSky: 0x9fb4ea, hemiGround: 0xb9c6ea, hemiI: 1.4, exposure: 1.08,
     pine: 0x24483c, glow: 1, smoke: 1,
   },
   spring: {
-    greeting: 'Happy spring, Mom',
+    greeting: 'Happy spring, Mama',
     top: 0x6fb2e2, mid: 0xb4dcf2, low: 0xfdeee2, clouds: .75, stars: 0,
     fog: 0xcfe4ee, fogFar: 170, sun: 0xfff0d6, sunI: 2.6, sunPos: [-13, 18, 14],
     hemiSky: 0xcfe8ff, hemiGround: 0x8fae6a, hemiI: 1.25, exposure: .95,
     pine: 0x3d7a4c, grass: [0x7fb455, 0x9ccb62], leaf: [0xf6b8cd, 0xfbd7e3, 0xffffff, 0xf29dbb], far: [0x9ccb62, 0xf4bfd0, 0x86bd5b], glow: .35, smoke: 0,
   },
   summer: {
-    greeting: 'Happy summer, Mom',
+    greeting: 'Happy summer, Mama',
     top: 0x2f8fd8, mid: 0x86c8f0, low: 0xe9f6f7, clouds: .6, stars: 0,
     fog: 0xbfe0ee, fogFar: 190, sun: 0xfff3d0, sunI: 3.1, sunPos: [-10, 21, 15],
     hemiSky: 0xc9e8ff, hemiGround: 0x7a9a4a, hemiI: 1.15, exposure: .95,
     pine: 0x2c6b40, grass: [0x5b9c3c, 0x7db548], leaf: [0x3f8a36, 0x57a33f, 0x72b548, 0x327a35], far: [0x4f9640, 0x66a944, 0x3d8640], glow: .3, smoke: 0,
   },
   autumn: {
-    greeting: 'Happy fall, Mom',
+    greeting: 'Happy fall, Mama',
     top: 0x7f9fc4, mid: 0xf0c491, low: 0xffdca4, clouds: .6, stars: 0,
     fog: 0xe9c49a, fogFar: 150, sun: 0xffc27a, sunI: 2.8, sunPos: [-18, 11, 13],
     hemiSky: 0xffe2bd, hemiGround: 0xa08048, hemiI: 1.1, exposure: .95,
@@ -44,7 +44,7 @@ const winter = season === 'winter';
 // Lights, wreath and tree stay up from December 1 to January 6.
 const christmas = winter && (asked === 'winter' || month === 11 || (month === 0 && now.getDate() <= 6));
 document.documentElement.dataset.season = season;
-const greeting = christmas ? 'Merry Christmas, Mom' : S.greeting;
+const greeting = christmas ? 'Merry Christmas, Mama' : S.greeting;
 document.getElementById('greeting').textContent = greeting;
 document.title = greeting;
 
