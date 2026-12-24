@@ -68,10 +68,18 @@ const $ = id => document.getElementById(id), dialog = $('chat'), log = $('messag
 let secret = codeIn(location.hash.startsWith('#family=') ? location.hash : '');
 if (secret) { store.set('family-key', secret); history.replaceState(null, '', location.pathname + location.search); } else secret = store.get('family-key', null);
 
+// Their first names, encrypted, because this file is public. The family key opens them.
+const NAME_BOX = 'UuV290TH5CWERSoCDcigJpedVF+3NsnXAsfN6sPPSSSkq5NRGpJzm6DNE6aRC2u87WhpeJHcyNA=';
+async function useNames() {
+  try { const raw = unb64(NAME_BOX); Object.assign(NAMES, JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, keys.aes, raw.slice(12))))); } catch { return; }
+  $('chatTitle').textContent = `${NAMES.mom} & ${NAMES.dad}’s chat`; field.placeholder = `Message ${NAMES[other]}`; field.setAttribute('aria-label', field.placeholder);
+}
+
 let keys = null, messages = new Map(), outbox = [], cache = '';
 async function unlock() {
   const sk = await sha('christmas-chat sign ' + secret), aes = await crypto.subtle.importKey('raw', await sha('christmas-chat read ' + secret), 'AES-GCM', false, ['encrypt', 'decrypt']);
   keys = { sk, pk: hex(schnorr.getPublicKey(sk)), aes }; cache = 'family-chat-' + keys.pk.slice(0, 12);
+  await useNames();
   messages = new Map(store.get(cache, []).map(m => [m.id, m])); outbox = store.get(cache + '-outbox', []);
   dialog.querySelector('.chat-room').hidden = false; $('keyForm').hidden = true; draw(true); RELAYS.forEach(connect); status();
 }
