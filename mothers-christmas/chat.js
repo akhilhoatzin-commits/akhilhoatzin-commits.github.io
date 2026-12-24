@@ -44,6 +44,7 @@ document.body.insertAdjacentHTML('beforeend', `
           <div class="pair"><input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a Gemini API key" aria-label="Gemini API key"><button type="submit">Connect</button></div>
           <button id="geminiOff" class="plain" type="button">Disconnect Gemini</button>
         </form>
+        <div class="clear"><button id="clearChat" class="plain" type="button">Clear the conversation</button><p class="fine">It also clears by itself every Sunday night at midnight.</p></div>
         <button id="helperBack" class="plain" type="button">Back to the chat</button>
       </section>
       <ol id="messages" role="log" aria-label="Messages" tabindex="0"></ol>
@@ -81,7 +82,7 @@ async function unlock() {
   keys = { sk, pk: hex(schnorr.getPublicKey(sk)), aes }; cache = 'family-chat-' + keys.pk.slice(0, 12);
   await useNames();
   messages = new Map(store.get(cache, []).map(m => [m.id, m])); outbox = store.get(cache + '-outbox', []);
-  dialog.querySelector('.chat-room').hidden = false; $('keyForm').hidden = true; draw(true); RELAYS.forEach(connect); status();
+  purge(); dialog.querySelector('.chat-room').hidden = false; $('keyForm').hidden = true; draw(true); RELAYS.forEach(connect); status();
 }
 async function sign(kind, tags, content) {
   const e = { pubkey: keys.pk, created_at: Math.floor(Date.now() / 1000), kind, tags, content };
@@ -93,7 +94,7 @@ async function open(e) { // check the signature, then decrypt
   if (id !== e.id || !schnorr.verify(bytes(e.sig), bytes(id), bytes(e.pubkey))) return null;
   const raw = unb64(e.content), m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, keys.aes, raw.slice(12))));
   if (!NAMES[m.from] || typeof m.text !== 'string' || !Number.isFinite(m.at)) return null;
-  const got = { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at }; if (['set', 'break'].includes(m.type)) got.type = m.type; if (typeof m.on === 'boolean') got.on = m.on; if (typeof m.key === 'string') got.key = m.key.slice(0, 300); if (m.serious) got.serious = true; return got;
+  const got = { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at }; if (['set', 'break'].includes(m.type)) got.type = m.type; if (typeof m.on === 'boolean') got.on = m.on; if (Number.isFinite(m.clear)) got.clear = Math.min(m.clear, Date.now()); if (typeof m.key === 'string') got.key = m.key.slice(0, 300); if (m.serious) got.serious = true; return got;
 }
 
 /* ------------------------------------------------------------------ relays */
@@ -119,13 +120,26 @@ document.addEventListener('visibilitychange', wake); addEventListener('online', 
 
 const save = () => { const all = sorted(), kept = [...all.filter(m => m.type === 'set').slice(-20), ...all.filter(m => m.type !== 'set').slice(-HISTORY)]; store.set(cache, kept); store.set(cache + '-outbox', outbox); };
 const sorted = () => [...messages.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-function receive(m) { const mine = messages.get(m.id); if (mine && !mine.waiting) return; messages.set(m.id, m); outbox = outbox.filter(e => e.id !== m.id); save(); draw(); }
+
+// The conversation clears itself every Sunday night at midnight, New York time (1 am in summer),
+// or when someone presses Clear. Mrs. Claus's settings are kept.
+const WEEK = 7 * 864e5, FIRST_CLEAR = Date.UTC(2026, 11, 21, 5);
+const weekStart = () => FIRST_CLEAR + Math.floor((Date.now() - FIRST_CLEAR) / WEEK) * WEEK;
+const cutoff = () => Math.max(weekStart(), setting('clear') ?? 0), old = m => m.type !== 'set' && m.at <= cutoff();
+const stale = new Set(); let sweep;
+function forget(ids) { // ask the relays to delete their copies too
+  ids.forEach(i => stale.add(i)); clearTimeout(sweep);
+  sweep = setTimeout(async () => { const all = [...stale]; if (!all.length) return; const e = await sign(5, [...all.map(i => ['e', i]), ['k', String(KIND)]], ''); sockets.forEach(s => s.say?.('EVENT', e)); stale.clear(); }, 1500);
+}
+function purge() { const gone = [...messages.values()].filter(old).map(m => m.id); if (!gone.length) return; gone.forEach(i => messages.delete(i)); outbox = outbox.filter(e => !gone.includes(e.id)); save(); forget(gone); draw(); }
+setInterval(() => keys && purge(), 30e3);
+function receive(m) { if (old(m)) { forget([m.id]); return; } const mine = messages.get(m.id); if (mine && !mine.waiting) return; messages.set(m.id, m); outbox = outbox.filter(e => e.id !== m.id); save(); draw(); if (m.clear) purge(); }
 function delivered(id) { const m = messages.get(id); if (!m?.waiting) return; delete m.waiting; outbox = outbox.filter(e => e.id !== id); save(); draw(); }
 async function send(text, extra = {}, from = me) {
   const at = Date.now(), iv = crypto.getRandomValues(new Uint8Array(12));
   const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.aes, enc.encode(JSON.stringify({ from, text, at, ...extra }))));
   const all = new Uint8Array(12 + body.length); all.set(iv); all.set(body, 12);
-  const e = await sign(KIND, [['d', hex(crypto.getRandomValues(new Uint8Array(16)))]], b64(all));
+  const e = await sign(KIND, [['d', hex(crypto.getRandomValues(new Uint8Array(16)))], ...(extra.type === 'set' ? [] : [['expiration', String((weekStart() + WEEK) / 1000)]])], b64(all));
   messages.set(e.id, { id: e.id, from, text, at, ...extra, waiting: true }); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
 }
 
@@ -151,6 +165,7 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 function draw(jump) {
   const atEnd = jump || log.scrollHeight - log.scrollTop - log.clientHeight < 80, list = sorted().filter(m => m.type !== 'set'), out = [], help = list.filter(m => m.from === 'helper').at(-1); let last = '', who = '';
   out.push(el('li', 'about', helperOn() ? 'Mrs. Claus, an AI helper, may step in here if things get tense.' : 'Mrs. Claus is turned off.'));
+  out.push(el('li', 'about', 'This conversation clears every Sunday night at midnight.'));
   for (const m of list) {
     const d = day(m.at); if (d !== last) { out.push(el('li', 'day', d)); last = d; who = ''; }
     if (m.type === 'break') { out.push(el('li', 'day', `${NAMES[m.from]} is taking a break and will be back around ${clock(m.at + 20 * 60e3)}.`)); who = ''; continue; }
@@ -191,6 +206,14 @@ $('geminiForm').addEventListener('submit', async e => {
   box.value = ''; delete state.dataset.busy; await send('', { type: 'set', key });
 });
 $('geminiOff').addEventListener('click', () => send('', { type: 'set', key: '' }));
+
+// Clearing takes two presses, because it can't be undone
+let sure;
+$('clearChat').addEventListener('click', async () => {
+  const b = $('clearChat'); clearTimeout(sure);
+  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to clear it for both of you. This can’t be undone.'; sure = setTimeout(() => { delete b.dataset.sure; b.textContent = 'Clear the conversation'; }, 6000); return; }
+  delete b.dataset.sure; b.textContent = 'Clear the conversation'; await send('', { type: 'set', clear: Date.now() }); purge(); show(false);
+});
 
 // One minute of slow breathing: in for 4 seconds, out for 6
 let breath;
