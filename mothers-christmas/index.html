@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-who="mom">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,10 +9,11 @@
 <meta name="theme-color" content="#24365f">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 16 16 4l13 12v13H3z' fill='%23a33a33'/><path d='M1 17 16 3l15 14-3 1L16 8 4 18z' fill='%23fff'/><path d='M11 18h10v8H11z' fill='%23ffc868'/></svg>">
 <link rel="preload" href="fonts/berkshire-swash.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 <script type="module" src="main.js?v=4"></script>
-<script type="module" src="list.js?v=4"></script>
+<script type="module" src="list.js?v=5"></script>
+<script type="module" src="chat.js?v=5"></script>
 </head>
 <body>
 <canvas id="scene" role="img" aria-label="A 3D house. In the front window, two parents sit on a couch while two kids toss a ball"></canvas>
@@ -24,6 +25,7 @@
   <nav id="menu" aria-label="Main" inert>
     <a id="homeLink" href="./" aria-current="page">Home</a>
     <a id="listLink" href="#list">To-do list</a>
+    <a id="chatLink" href="#chat">Chat</a>
   </nav>
 </header>
 

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" data-who="dad">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merry Christmas, Dad</title>
+<meta name="description" content="A living room that changes with the seasons.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#4a2f1f">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 4h28v5H2zM4 9h24v20H4z' fill='%238a6a52'/><path d='M9 14h14v15H9z' fill='%23241c19'/><path d='M16 15c1 4 5 5 5 9a5 5 0 0 1-10 0c0-3 3-3 5-9z' fill='%23ff9a2e'/></svg>">
+<link rel="preload" href="../mothers-christmas/fonts/berkshire-swash.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../mothers-christmas/style.css?v=5">
+<script type="importmap">{"imports":{"three":"../mothers-christmas/lib/three.module.min.js"}}</script>
+<script type="module" src="main.js?v=4"></script>
+<script type="module" src="../mothers-christmas/list.js?v=5"></script>
+<script type="module" src="../mothers-christmas/chat.js?v=5"></script>
+<style>
+/* Dad's page: cream lettering over the wooden ceiling, and a deep green menu */
+:root[data-who] { --ink: #fff1d6; --shade: rgba(36, 18, 8, .85); --sky: #4a2f1f; --panel: #24523f; }
+main { text-shadow: 0 0 6px #2a1408, 0 1px 14px var(--shade), 0 0 26px var(--shade); }
+</style>
+</head>
+<body>
+<canvas id="scene" role="img" aria-label="A 3D living room. Two parents sit on a couch in front of a big window while two kids toss a ball"></canvas>
+
+<header>
+  <button id="menuButton" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
+    <span></span><span></span><span></span>
+  </button>
+  <nav id="menu" aria-label="Main" inert>
+    <a id="homeLink" href="./" aria-current="page">Home</a>
+    <a id="listLink" href="#list">To-do list</a>
+    <a id="chatLink" href="#chat">Chat</a>
+  </nav>
+</header>
+
+<main>
+  <h1 id="greeting">Merry Christmas, Dad</h1>
+  <p>Everyone’s home.</p>
+</main>
+<dialog id="list" aria-labelledby="listTitle">
+  <div class="scroll">
+    <div class="roll" aria-hidden="true"></div>
+    <div class="paper">
+      <button id="closeList" type="button" aria-label="Close list">×</button>
+      <h2 id="listTitle">Santa’s to-do list</h2>
+      <svg class="flourish" viewBox="0 0 240 20" aria-hidden="true"><path d="M8 10c30-12 60 10 92 0M232 10c-30-12-60 10-92 0" fill="none" stroke="#2f6b48" stroke-width="2" stroke-linecap="round"/><path d="M112 8c-7-7-15-4-16 1 6 3 12 3 16-1zM128 8c7-7 15-4 16 1-6 3-12 3-16-1z" fill="#2f6b48"/><circle cx="116" cy="12" r="3.4" fill="#b3242a"/><circle cx="124" cy="12" r="3.4" fill="#b3242a"/><circle cx="120" cy="6.5" r="3.4" fill="#b3242a"/></svg>
+      <ul id="items"></ul>
+      <form id="addForm" autocomplete="off">
+        <input id="newItem" type="text" maxlength="200" placeholder="Add something to do" aria-label="Add something to do" enterkeyhint="done">
+        <button type="submit">Add</button>
+      </form>
+      <div class="foot"><p id="count" role="status"></p><button id="clearDone" type="button" hidden>Clear done items</button></div>
+      <svg class="seal" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4c9 0 11 6 19 8s15 2 19 10 0 14 3 22 7 12 3 21-11 9-16 16-6 14-15 16-13-3-22-2-14 5-22 0-7-11-13-17S-2 68 4 58s2-14 4-22 1-15 9-20 14-1 20-5 6-7 13-7z" fill="#a51d24"/><circle cx="50" cy="50" r="32" fill="none" stroke="#7d1218" stroke-width="3"/><path d="M50 27l5.6 15.300 16.300.6-12.800 10.100 4.400 15.700L50 59.700l-13.500 9 4.400-15.700-12.800-10.100 16.300-.6z" fill="#d8575a"/></svg>
+    </div>
+    <div class="roll" aria-hidden="true"></div>
+  </div>
+</dialog>
+<p id="fallback" hidden>This page draws a 3D room, and this browser has 3D graphics turned off. Try opening it in another browser.</p>
+</body>
+</html>

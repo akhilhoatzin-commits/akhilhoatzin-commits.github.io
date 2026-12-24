@@ -1,0 +1,146 @@
+// The chat between Mom's page and Dad's page.
+//
+// GitHub Pages can't store messages, so they travel through free public relays
+// (the Nostr network). Every message is encrypted and signed on this device with
+// a key that comes from the family's private link. The key is never uploaded and
+// is not in this repository: without the link, messages can't be read or sent.
+import { schnorr } from './lib/schnorr.min.js';
+
+const RELAYS = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.snort.social', 'wss://relay.ditto.pub', 'wss://offchain.pub'];
+const KIND = 30078, HISTORY = 400;
+const me = document.documentElement.dataset.who === 'dad' ? 'dad' : 'mom', NAMES = { mom: 'Mom', dad: 'Dad' }, other = me === 'mom' ? 'dad' : 'mom';
+
+const store = {
+  get(k, fallback) { try { return JSON.parse(localStorage.getItem(k)) ?? fallback; } catch { return fallback; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage is off */ } },
+};
+const enc = new TextEncoder(), dec = new TextDecoder();
+const hex = b => Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+const bytes = h => Uint8Array.from(h.match(/../g) ?? [], x => parseInt(x, 16));
+const sha = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const b64 = b => btoa(String.fromCharCode(...b)), unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const codeIn = s => /(?:family=|^\s*)([A-Za-z0-9_-]{24,})\s*$/.exec(s)?.[1];
+
+/* ------------------------------------------------------------------- panel */
+document.body.insertAdjacentHTML('beforeend', `
+<dialog id="chat" aria-labelledby="chatTitle">
+  <div class="chat-card">
+    <div class="chat-top">
+      <svg class="strand" viewBox="0 0 400 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8q50 34 100 6t100 6 100-6 100-6" fill="none" stroke="#0d1733" stroke-width="2.500" vector-effect="non-scaling-stroke"/></svg>
+      <div class="bulbs" aria-hidden="true">${[22, 28, 24, 17, 24, 29, 24, 17, 22].map((y, i) => `<i style="left:${6 + i * 11}%;top:${y - 3}px;--c:${['#ff5a4a', '#ffc94a', '#4fdc8a', '#5fb2ff'][i % 4]};--d:${i * .37}s"></i>`).join('')}</div>
+      <h2 id="chatTitle">Mom &amp; Dad’s chat</h2>
+      <button id="closeChat" type="button" aria-label="Close chat">×</button>
+    </div>
+    <div class="chat-room" hidden>
+      <p id="chatStatus" role="status"></p>
+      <ol id="messages" role="log" aria-label="Messages" tabindex="0"></ol>
+      <form id="chatForm">
+        <textarea id="chatText" rows="1" maxlength="1000" placeholder="Message ${NAMES[other]}" aria-label="Message ${NAMES[other]}" enterkeyhint="send"></textarea>
+        <button type="submit">Send</button>
+      </form>
+    </div>
+    <form class="chat-lock" id="keyForm">
+      <p><b>This chat is private.</b> Open the private family link you were sent, or paste it here. You only need to do this once on each device.</p>
+      <input id="keyText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the family link" aria-label="Family link">
+      <button type="submit">Open the chat</button>
+      <p id="keyError" role="alert"></p>
+    </form>
+  </div>
+</dialog>`);
+const $ = id => document.getElementById(id), dialog = $('chat'), log = $('messages'), field = $('chatText'), link = $('chatLink'), menuButton = $('menuButton');
+
+/* ----------------------------------------------------------- family's key */
+// The private link looks like …/mothers-christmas/#family=KEY
+let secret = codeIn(location.hash.startsWith('#family=') ? location.hash : '');
+if (secret) { store.set('family-key', secret); history.replaceState(null, '', location.pathname + location.search); } else secret = store.get('family-key', null);
+
+let keys = null, messages = new Map(), outbox = [], cache = '';
+async function unlock() {
+  const sk = await sha('christmas-chat sign ' + secret), aes = await crypto.subtle.importKey('raw', await sha('christmas-chat read ' + secret), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  keys = { sk, pk: hex(schnorr.getPublicKey(sk)), aes }; cache = 'family-chat-' + keys.pk.slice(0, 12);
+  messages = new Map(store.get(cache, []).map(m => [m.id, m])); outbox = store.get(cache + '-outbox', []);
+  dialog.querySelector('.chat-room').hidden = false; $('keyForm').hidden = true; draw(true); RELAYS.forEach(connect); status();
+}
+async function sign(kind, tags, content) {
+  const e = { pubkey: keys.pk, created_at: Math.floor(Date.now() / 1000), kind, tags, content };
+  e.id = hex(await sha(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content]))); e.sig = hex(schnorr.sign(bytes(e.id), keys.sk)); return e;
+}
+async function open(e) { // check the signature, then decrypt
+  if (e.pubkey !== keys.pk || e.kind !== KIND) return null;
+  const id = hex(await sha(JSON.stringify([0, e.pubkey, e.created_at, e.kind, e.tags, e.content])));
+  if (id !== e.id || !schnorr.verify(bytes(e.sig), bytes(id), bytes(e.pubkey))) return null;
+  const raw = unb64(e.content), m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, keys.aes, raw.slice(12))));
+  return NAMES[m.from] && typeof m.text === 'string' && Number.isFinite(m.at) ? { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at } : null;
+}
+
+/* ------------------------------------------------------------------ relays */
+const sockets = new Map();   // url -> { ws, ready, wait }
+function connect(url) {
+  const s = sockets.get(url) ?? { wait: 1500 }; sockets.set(url, s); clearTimeout(s.timer);
+  if (s.ws && s.ws.readyState < 2) return;
+  let ws; try { ws = new WebSocket(url); } catch { return; } s.ws = ws; s.ready = false;
+  const say = (...m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
+  const listen = () => { say('REQ', 'family', { kinds: [KIND], authors: [keys.pk], limit: HISTORY }); outbox.forEach(e => say('EVENT', e)); };
+  s.say = say;
+  ws.onopen = () => { s.ready = true; s.wait = 1500; listen(); status(); };
+  ws.onmessage = async ({ data }) => {
+    let m; try { m = JSON.parse(data); } catch { return; }
+    if (m[0] === 'EVENT') { if (messages.has(m[2]?.id) && !messages.get(m[2].id).waiting) return; try { const got = await open(m[2]); if (got) receive(got); } catch { /* not ours */ } }
+    else if (m[0] === 'OK' && m[2]) delivered(m[1]);
+    else if (m[0] === 'AUTH') { const e = await sign(22242, [['relay', url], ['challenge', String(m[1])]], ''); say('AUTH', e); setTimeout(listen, 600); }
+  };
+  ws.onclose = () => { if (s.ws !== ws) return; s.ready = false; status(); s.timer = setTimeout(() => connect(url), s.wait); s.wait = Math.min(s.wait * 2, 60000); };
+}
+const wake = () => { if (keys && !document.hidden) RELAYS.forEach(u => { sockets.get(u).wait = 1500; connect(u); }); };
+document.addEventListener('visibilitychange', wake); addEventListener('online', wake);
+
+const save = () => { const all = sorted().slice(-HISTORY); store.set(cache, all); store.set(cache + '-outbox', outbox); };
+const sorted = () => [...messages.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+function receive(m) { const mine = messages.get(m.id); if (mine && !mine.waiting) return; messages.set(m.id, m); outbox = outbox.filter(e => e.id !== m.id); save(); draw(); }
+function delivered(id) { const m = messages.get(id); if (!m?.waiting) return; delete m.waiting; outbox = outbox.filter(e => e.id !== id); save(); draw(); }
+async function send(text) {
+  const at = Date.now(), iv = crypto.getRandomValues(new Uint8Array(12));
+  const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.aes, enc.encode(JSON.stringify({ from: me, text, at }))));
+  const all = new Uint8Array(12 + body.length); all.set(iv); all.set(body, 12);
+  const e = await sign(KIND, [['d', hex(crypto.getRandomValues(new Uint8Array(16)))]], b64(all));
+  messages.set(e.id, { id: e.id, from: me, text, at, waiting: true }); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
+}
+
+/* ----------------------------------------------------------------- drawing */
+const day = t => { const d = new Date(t), n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1); return d.toDateString() === n.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }); };
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+function draw(jump) {
+  const atEnd = jump || log.scrollHeight - log.scrollTop - log.clientHeight < 80, list = sorted(), out = []; let last = '', who = '';
+  for (const m of list) {
+    const d = day(m.at); if (d !== last) { out.push(el('li', 'day', d)); last = d; who = ''; }
+    const li = el('li', `msg ${m.from} ${m.from === me ? 'mine' : 'theirs'}`); if (m.from !== who) li.append(el('b', '', NAMES[m.from])); who = m.from;
+    li.append(el('p', '', m.text), el('small', '', m.waiting ? 'Sending…' : new Date(m.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))); out.push(li);
+  }
+  if (!out.length) out.push(el('li', 'empty', `No messages yet. Say Merry Christmas to ${NAMES[other]}.`));
+  log.replaceChildren(...out); if (atEnd) log.scrollTop = log.scrollHeight;
+  unread();
+}
+function unread() {
+  if (!keys) return; const key = `${cache}-read-${me}`, newest = Math.max(0, ...[...messages.values()].map(m => m.at));
+  if (dialog.open && !document.hidden) store.set(key, newest);
+  const seen = store.get(key, 0), n = [...messages.values()].filter(m => m.from === other && m.at > seen).length;
+  link.dataset.count = n || ''; link.setAttribute('aria-label', n ? `Chat, ${n} new` : 'Chat'); menuButton.classList.toggle('has-news', n > 0);
+}
+function status() { const up = [...sockets.values()].some(s => s.ready); $('chatStatus').textContent = up ? 'Connected' : navigator.onLine === false ? 'You’re offline. Messages will send when you’re back.' : 'Connecting…'; $('chatStatus').classList.toggle('up', up); }
+
+/* ---------------------------------------------------------------- controls */
+const grow = () => { field.style.height = 'auto'; field.style.height = Math.min(field.scrollHeight, 130) + 'px'; };
+field.addEventListener('input', grow);
+field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('chatForm').requestSubmit(); } });
+$('chatForm').addEventListener('submit', e => { e.preventDefault(); const text = field.value.trim(); if (!text) return; field.value = ''; grow(); send(text); field.focus(); });
+$('keyForm').addEventListener('submit', e => { e.preventDefault(); const code = codeIn($('keyText').value.trim()); if (!code) { $('keyError').textContent = 'That doesn’t look like the family link. Copy the whole link and paste it again.'; return; } secret = code; store.set('family-key', code); unlock(); });
+const clean = () => location.pathname + location.search;
+function sync() { const on = location.hash === '#chat'; if (on && !dialog.open) { dialog.showModal(); draw(true); (keys ? field : $('keyText')).focus(); } else if (!on && dialog.open) dialog.close(); }
+dialog.addEventListener('close', () => { if (location.hash === '#chat') { history.replaceState(null, '', clean()); dispatchEvent(new Event('hashchange')); } });
+dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+$('closeChat').addEventListener('click', () => dialog.close());
+addEventListener('hashchange', () => { const code = location.hash.startsWith('#family=') && codeIn(location.hash); if (code) { store.set('family-key', code); location.replace(clean()); return; } sync(); });
+document.addEventListener('visibilitychange', unread);
+
+if (secret) await unlock(); else $('chatStatus').textContent = '';
+sync();

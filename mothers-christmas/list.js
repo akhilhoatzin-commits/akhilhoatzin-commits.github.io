@@ -1,8 +1,8 @@
 // Santa's to-do list. Items are saved in this browser only.
-const KEY = 'santas-list';
+const KEY = document.documentElement.dataset.who === 'dad' ? 'santas-list-dad' : 'santas-list';
 const dialog = document.getElementById('list'), items = document.getElementById('items'), form = document.getElementById('addForm'), field = document.getElementById('newItem');
 const count = document.getElementById('count'), clear = document.getElementById('clearDone');
-const links = { home: document.getElementById('homeLink'), list: document.getElementById('listLink') };
+const links = { home: document.getElementById('homeLink'), list: document.getElementById('listLink'), chat: document.getElementById('chatLink') };
 
 let list = [];
 try { const saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(saved)) list = saved.filter(i => i && typeof i.text === 'string').map(i => ({ text: i.text, done: !!i.done })); } catch { /* start empty */ }
@@ -42,13 +42,13 @@ const plainUrl = () => location.pathname + location.search;
 function sync() {
   const open = location.hash === '#list';
   if (open && !dialog.open) { dialog.showModal(); draw(); } else if (!open && dialog.open) dialog.close();
-  links.home.toggleAttribute('aria-current', false); links.list.toggleAttribute('aria-current', false); links[open ? 'list' : 'home'].setAttribute('aria-current', 'page');
+  for (const l of Object.values(links)) l.removeAttribute('aria-current'); (links[location.hash.slice(1)] ?? links.home).setAttribute('aria-current', 'page');
 }
 const shut = () => dialog.close();
 dialog.addEventListener('close', () => { if (location.hash === '#list') { history.replaceState(null, '', plainUrl()); sync(); } });
 dialog.addEventListener('click', e => { if (e.target === dialog) shut(); });
 document.getElementById('closeList').addEventListener('click', shut);
-links.home.addEventListener('click', e => { e.preventDefault(); if (dialog.open) shut(); });
+links.home.addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); });
 addEventListener('hashchange', sync); addEventListener('resize', () => { if (dialog.open) items.querySelectorAll('textarea').forEach(fit); });
 document.fonts?.ready.then(() => { if (dialog.open) items.querySelectorAll('textarea').forEach(fit); });
 sync();
