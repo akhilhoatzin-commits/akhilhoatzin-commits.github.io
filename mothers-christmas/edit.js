@@ -1,8 +1,9 @@
 // The Edit page: words, season, colors and names, for this parent's site.
-import { load, store, clean, applyWords, usualWords } from './edits.js?v=13';
+import { load, store, clean, applyWords, usualWords } from './edits.js?v=14';
 
 const dad = document.documentElement.dataset.who === 'dad', trail = !!document.getElementById('trailUi'), $ = id => document.getElementById(id);
-const FIELDS = dad ? [['curtains', 'Curtains', '#b8352f'], ['chair', 'Armchair', '#7c3f27']] : [['house', 'House walls', '#a63c34'], ['door', 'Front door', '#235240'], ...(trail ? [['dadaCoat', 'Dada’s coat', '#2e5b48'], ['boyCoat', 'Boy’s coat', '#d98a2b'], ['girlCoat', 'Girl’s coat', '#c23b4a'], ['hair', 'Family’s hair', '#241711'], ['skin', 'Family’s skin', '#b9825a']] : [])];
+const LOOKS = [['boyCoat', 'Boy’s coat', '#d98a2b'], ['girlCoat', 'Girl’s coat', '#e0417a'], ['hair', 'Family’s hair', '#241711'], ['skin', 'Family’s skin', '#b9825a']];
+const FIELDS = dad && trail ? [['mamaCoat', 'Mama’s kurta', '#b5305f'], ...LOOKS] : dad ? [['curtains', 'Curtains', '#b8352f'], ['chair', 'Armchair', '#7c3f27']] : [['house', 'House walls', '#a63c34'], ['door', 'Front door', '#235240'], ...(trail ? [['dadaCoat', 'Dada’s coat', '#2e5b48'], ['boyCoat', 'Boy’s coat', '#d98a2b'], ['girlCoat', 'Girl’s coat', '#c23b4a'], ['hair', 'Family’s hair', '#241711'], ['skin', 'Family’s skin', '#b9825a']] : [])];
 const swatch = ([k, name, c]) => `<div class="swatch"><label for="e-${k}">${name}</label><button type="button" class="plain" data-reset="${k}" hidden>Undo color</button><input id="e-${k}" type="color" data-color="${k}" data-usual="${c}" value="${c}"></div>`;
 document.body.insertAdjacentHTML('beforeend', `
 <dialog id="edit" aria-labelledby="editTitle"><div class="chat-card">

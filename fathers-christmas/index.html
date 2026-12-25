@@ -4,26 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Merry Christmas, Dada</title>
-<meta name="description" content="A living room that changes with the seasons.">
+<meta name="description" content="A walk through Mumbai with the family.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#4a2f1f">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 4h28v5H2zM4 9h24v20H4z' fill='%238a6a52'/><path d='M9 14h14v15H9z' fill='%23241c19'/><path d='M16 15c1 4 5 5 5 9a5 5 0 0 1-10 0c0-3 3-3 5-9z' fill='%23ff9a2e'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M3 16 16 4l13 12v13H3z' fill='%23a33a33'/><path d='M1 17 16 3l15 14-3 1L16 8 4 18z' fill='%23fff'/><path d='M11 18h10v8H11z' fill='%23ffc868'/></svg>">
 <link rel="preload" href="../mothers-christmas/fonts/berkshire-swash.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../mothers-christmas/style.css?v=13">
+<link rel="stylesheet" href="../mothers-christmas/trail/trail.css?v=3">
 <script type="importmap">{"imports":{"three":"../mothers-christmas/lib/three.module.min.js"}}</script>
-<script type="module" src="main.js?v=13"></script>
-<script type="module" src="../mothers-christmas/list.js?v=13"></script>
-<script type="module" src="../mothers-christmas/chat.js?v=13"></script>
-<script type="module" src="../mothers-christmas/apps.js?v=13"></script>
-<script type="module" src="../mothers-christmas/edit.js?v=13"></script>
-<style>
-/* Dad's page: cream lettering over the wooden ceiling, and a deep green menu */
-:root[data-who] { --ink: #fff1d6; --shade: rgba(36, 18, 8, .85); --sky: #4a2f1f; --panel: #24523f; }
-main { text-shadow: 0 0 6px #2a1408, 0 1px 14px var(--shade), 0 0 26px var(--shade); }
-</style>
+<script type="module" src="main.js?v=14"></script>
+<script type="module" src="../mothers-christmas/list.js?v=14"></script>
+<script type="module" src="../mothers-christmas/chat.js?v=14"></script>
+<script type="module" src="../mothers-christmas/apps.js?v=14"></script>
+<script type="module" src="../mothers-christmas/edit.js?v=14"></script>
+<style>main, main h1, main p { color: #fff6e2 !important; text-shadow: 0 2px 14px rgba(20, 12, 34, .75), 0 1px 3px rgba(20, 12, 34, .6); } #veil { background: #ffe6cc; } :root[data-who] { --panel: #24523f; } #stops i, .walk button:active { background: #24523f; } #stops button:hover i { background: #2f6b52; }</style>
 </head>
 <body>
-<canvas id="scene" role="img" aria-label="A 3D living room. Two parents sit on a couch in front of a big window while two kids toss a ball"></canvas>
+<canvas id="scene" role="img" aria-label="A 3D walk through Mumbai seen through Dada’s eyes, with Mama and two kids walking alongside"></canvas>
 
 <header>
   <button id="menuButton" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu">
@@ -38,9 +35,17 @@ main { text-shadow: 0 0 6px #2a1408, 0 1px 14px var(--shade), 0 0 26px var(--sha
   </nav>
 </header>
 
+<div id="trailUi">
+  <p id="hint">Drag to look around. Tap the ground to walk there, or hold the up arrow.</p>
+  <button id="useStop" type="button" hidden></button>
+  <div class="walk"><button id="goUp" type="button" aria-label="Hold to walk forward">▲</button><button id="goDown" type="button" aria-label="Hold to walk back down">▼</button></div>
+  <nav id="stops" aria-label="Stops on the trail"><b id="here" aria-hidden="true"></b></nav>
+</div>
+<div id="veil" aria-hidden="true"></div>
+
 <main>
   <h1 id="greeting">Merry Christmas, Dada</h1>
-  <p>Everyone’s home.</p>
+  <p>Out for a walk together.</p>
 </main>
 <dialog id="list" aria-labelledby="listTitle">
   <div class="scroll">
@@ -60,6 +65,6 @@ main { text-shadow: 0 0 6px #2a1408, 0 1px 14px var(--shade), 0 0 26px var(--sha
     <div class="roll" aria-hidden="true"></div>
   </div>
 </dialog>
-<p id="fallback" hidden>This page draws a 3D room, and this browser has 3D graphics turned off. Try opening it in another browser.</p>
+<p id="fallback" hidden>This page draws a 3D world, and this browser has 3D graphics turned off. Try opening it in another browser.</p>
 </body>
 </html>

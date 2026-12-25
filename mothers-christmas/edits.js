@@ -2,7 +2,7 @@
 // the family's encrypted chat channel so both parents see them.
 const who = document.documentElement.dataset.who === 'dad' ? 'dad' : 'mom', key = w => 'page-edits-' + w;
 const TEXT = { greeting: 60, line: 80 }, PICK = { season: ['winter', 'spring', 'summer', 'autumn'], christmas: ['on', 'off'] };
-const COLORS = ['menu', 'house', 'door', 'curtains', 'chair', 'dadaCoat', 'boyCoat', 'girlCoat', 'hair', 'skin'];
+const COLORS = ['menu', 'house', 'door', 'curtains', 'chair', 'dadaCoat', 'mamaCoat', 'boyCoat', 'girlCoat', 'hair', 'skin'];
 export function clean(e) { // keep only known fields with sensible values
   const out = { at: Number.isFinite(e?.at) ? Math.min(e.at, Date.now()) : 0 };
   for (const k in TEXT) if (typeof e?.[k] === 'string' && e[k].trim()) out[k] = e[k].trim().slice(0, TEXT[k]);

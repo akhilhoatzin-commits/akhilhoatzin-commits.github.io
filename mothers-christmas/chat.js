@@ -6,7 +6,7 @@
 // is not in this repository: without the link, messages can't be read or sent.
 import { schnorr } from './lib/schnorr.min.js';
 import { readMood, peaceMessage, checkKey } from './helper.js?v=9';
-import { clean as cleanEdits, load as loadEdits, store as storeEdits } from './edits.js?v=13';
+import { clean as cleanEdits, load as loadEdits, store as storeEdits } from './edits.js?v=14';
 
 const RELAYS = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.snort.social', 'wss://relay.ditto.pub', 'wss://offchain.pub'];
 const KIND = 30078, HISTORY = 400;
