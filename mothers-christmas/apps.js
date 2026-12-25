@@ -79,7 +79,7 @@ $('musicForm').addEventListener('submit', e => { e.preventDefault(); const t = $
 const IDEAS = dad ? ['Plan an easy Christmas dinner', 'Explain something I’m curious about', 'Help me fix something at home'] : ['Give me a cookie recipe', 'Plan a relaxing evening', 'Suggest a family movie'];
 const talk = []; let busy = false;
 const key = () => (!dad && window.familyGemini?.key()) || '';
-function aiNote() { $('aiNote').textContent = dad ? 'Your question opens in Claude in a new tab, where you press Send. You need a Claude account, and a free one works.' : key() ? 'On Gemini’s free plan, Google may read what you write here, so leave out private details. This conversation isn’t saved.' : 'Your question is copied and Gemini opens in a new tab, so you can paste it there. To chat with Gemini right here, connect a key under Chat, then Mrs. Claus.'; }
+function aiNote() { $('aiNote').textContent = dad ? 'Your question opens in Claude in a new tab, where you press Send. If the box there is empty, just paste: your question is already copied. You need a Claude account, and a free one works.' : key() ? 'On Gemini’s free plan, Google may read what you write here, so leave out private details. This conversation isn’t saved.' : 'Your question is copied and Gemini opens in a new tab, so you can paste it there. To chat with Gemini right here, connect a key under Chat, then Mrs. Claus.'; }
 function drawAi() {
   const rows = talk.map(m => el('li', m.role === 'user' ? 'me' : 'them', m.text)); if (busy) rows.push(el('li', 'them', 'Thinking…'));
   if (!rows.length) rows.push(el('li', 'empty', dad ? 'What would you like to ask Claude?' : 'What would you like to ask Gemini?')); $('aiLog').replaceChildren(...rows); $('aiLog').scrollTop = 1e6; $('aiIdeas').hidden = talk.length > 0;
@@ -88,7 +88,7 @@ function startAi() { for (const t of IDEAS) { const b = el('button', '', t); b.t
 $('aiText').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('aiForm').requestSubmit(); } });
 $('aiForm').addEventListener('submit', async e => {
   e.preventDefault(); const t = $('aiText').value.trim(); if (!t || busy) return;
-  if (dad) { go('https://claude.ai/new?q=' + encodeURIComponent(t)); return; }
+  if (dad) { navigator.clipboard?.writeText(t).catch(() => {}); go('https://claude.ai/new?q=' + encodeURIComponent(t)); return; }
   if (!key()) { navigator.clipboard?.writeText(t).catch(() => {}); go('https://gemini.google.com/app'); return; }
   talk.push({ role: 'user', text: t }); $('aiText').value = ''; busy = true; drawAi();
   const { text, error } = await converse(key(), talk.filter(m => !m.failed).slice(-20)); busy = false;
