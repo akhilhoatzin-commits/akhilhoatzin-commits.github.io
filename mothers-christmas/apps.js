@@ -59,8 +59,8 @@ function open(id) {
 }
 dialog.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { open(b.dataset.open); $('appBack').focus(); }));
 $('appBack').addEventListener('click', () => { open('home'); dialog.querySelector('.bauble').focus(); });
-const sync = () => { const on = location.hash === '#apps'; if (on && !dialog.open) { open('home'); dialog.showModal(); } else if (!on && dialog.open) dialog.close(); };
-dialog.addEventListener('close', () => { if (location.hash === '#apps') { history.replaceState(null, '', location.pathname + location.search); dispatchEvent(new Event('hashchange')); } });
+const sync = () => { const [, id] = /^#apps(?:-(\w+))?$/.exec(location.hash) ?? [], on = /^#apps(-|$)/.test(location.hash); if (on && !dialog.open) { open(APPS.some(a => a[0] === id) ? id : 'home'); dialog.showModal(); } else if (!on && dialog.open) dialog.close(); };
+dialog.addEventListener('close', () => { if (location.hash.startsWith('#apps')) { history.replaceState(null, '', location.pathname + location.search); dispatchEvent(new Event('hashchange')); } });
 dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); }); $('closeApps').addEventListener('click', () => dialog.close()); addEventListener('hashchange', sync);
 
 /* ----------------------------------------------------------------- Spotify */

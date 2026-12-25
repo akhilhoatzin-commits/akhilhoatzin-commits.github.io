@@ -42,7 +42,7 @@ const plainUrl = () => location.pathname + location.search;
 function sync() {
   const open = location.hash === '#list';
   if (open && !dialog.open) { dialog.showModal(); draw(); } else if (!open && dialog.open) dialog.close();
-  for (const l of Object.values(links)) l.removeAttribute('aria-current'); (links[location.hash.slice(1)] ?? links.home).setAttribute('aria-current', 'page');
+  for (const l of Object.values(links)) l.removeAttribute('aria-current'); (links[location.hash.slice(1).split('-')[0]] ?? links.home).setAttribute('aria-current', 'page');
 }
 const shut = () => dialog.close();
 dialog.addEventListener('close', () => { if (location.hash === '#list') { history.replaceState(null, '', plainUrl()); sync(); } });
