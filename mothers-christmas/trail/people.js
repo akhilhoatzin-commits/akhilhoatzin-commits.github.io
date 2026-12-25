@@ -91,7 +91,7 @@ export function makePerson(o) {
   const root = new THREE.Group(), T = o.tall, R = o.head, body = joint(root), hips = joint(body), P = { root, body, hips, o };
   const legL = T * o.leg, thigh = legL * .5, shin = legL * .5 - .05 * T, torso = T - legL - R * 1.92 - .012, W = o.width;
   Object.assign(P, { thigh, shin, foot: .05 * T, legL });
-  const puff = o.light ? .25 : 1, coat = o.light ? cloth(o.coat) : puffy(o.coat), coat2 = o.light ? cloth(o.coat2 ?? o.coat) : puffy(o.coat2 ?? o.coat), pants = cloth(o.pants), boot = cloth(o.boots, .6), sole = new THREE.MeshStandardMaterial({ color: 0x2b2320, roughness: .9 }), fur = knit(0xf4eadb, 6, 1), glove = o.light ? soften(new THREE.MeshStandardMaterial({ color: o.skin, roughness: .6 }), 0xff8a66, 2.4, .3) : knit(o.gloves, 3, 3), metal = new THREE.MeshStandardMaterial({ color: 0xd9b36a, roughness: .35, metalness: .7 });
+  const puff = o.light ? .25 : 1, coat = o.light ? cloth(o.coat) : puffy(o.coat), coat2 = o.light ? cloth(o.coat2 ?? o.coat) : puffy(o.coat2 ?? o.coat), pants = cloth(o.pants), boot = cloth(o.boots, .6), sole = new THREE.MeshStandardMaterial({ color: 0x2b2320, roughness: .9 }), fur = knit(o.sock ?? 0xf4eadb, 6, 1), glove = o.light ? soften(new THREE.MeshStandardMaterial({ color: o.skin, roughness: .6 }), 0xff8a66, 2.4, .3) : knit(o.gloves, 3, 3), metal = new THREE.MeshStandardMaterial({ color: 0xd9b36a, roughness: .35, metalness: .7 });
   const spine = P.spine = joint(hips, 0, .01, 0);
   // Coat
   const j = mesh(quilted([[W * .98, -.09 * T * (o.adult ? .8 : 1)], [W * 1.06, 0], [W * 1.02, torso * .4], [W * .97, torso * .64], [W * .74, torso * .86], [W * .4, torso * .99]], o.adult ? 6 : 5, W * .1 * puff), coat, spine); j.scale.z = .8;
