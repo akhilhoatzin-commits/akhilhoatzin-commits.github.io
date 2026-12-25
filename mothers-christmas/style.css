@@ -145,3 +145,4 @@ body:has(#chat[open]) main { visibility: hidden; }
 #mailForm { display: flex; flex-direction: column; gap: .6rem; padding-top: .8rem; border-top: 1px solid rgba(255, 255, 255, .2); } #mailForm input, #mailForm textarea { flex: none; } #mailto { align-self: center; }
 #apps :focus-visible { outline: 3px solid #ffc94a; outline-offset: 2px; } body:has(#apps[open]) main { visibility: hidden; }
 @media (max-width: 600px) { #apps { padding: 0; height: 100dvh; } #apps .tablet { border-width: .4rem; border-radius: 0; } }
+#chat *, #apps * { scrollbar-width: thin; scrollbar-color: #6f83b8 transparent; } #items { scrollbar-width: thin; scrollbar-color: #b98d55 transparent; }
