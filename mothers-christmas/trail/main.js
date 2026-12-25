@@ -3,12 +3,13 @@ import { mergeGeometries, mergeVertices } from '../lib/BufferGeometryUtils.js';
 import { makePerson, makeMitten, animate, FAMILY } from './people.js';
 
 await document.fonts?.load('40px "Berkshire Swash"').catch(() => {});   // the wooden signs use this lettering
+import { edits, color } from '../edits.js?v=13';
 
 /* ------------------------------------------------------------------ season */
 // The season comes from today's date. To preview one, add ?season=spring
 // (or summer, autumn, winter) to the end of the address.
 const now = new Date(), month = now.getMonth();
-const asked = new URLSearchParams(location.search).get('season');
+const asked = new URLSearchParams(location.search).get('season') ?? edits.season;
 const SEASONS = {
   winter: {
     greeting: 'Happy winter, Mama',
@@ -44,7 +45,7 @@ const season = Object.hasOwn(SEASONS, asked ?? '') ? asked
 const S = SEASONS[season];
 const winter = season === 'winter';
 // Lights, wreath and tree stay up from December 1 to January 6.
-const christmas = winter && (asked === 'winter' || month === 11 || (month === 0 && now.getDate() <= 6));
+const christmas = winter && edits.christmas !== 'off' && (asked === 'winter' || edits.christmas === 'on' || month === 11 || (month === 0 && now.getDate() <= 6));
 document.documentElement.dataset.season = season;
 const greeting = christmas ? 'Merry Christmas, Mama' : S.greeting;
 document.getElementById('greeting').textContent = greeting;
@@ -344,7 +345,7 @@ yardTree(8.3, -2.2, 1.12); yardTree(-9.6, -3.4, 1);
 
 const houseStart = scene.children.length;
 /* ------------------------------------------------------------------- house */
-const red = mat(0xa63c34, { siding: true, snow: 0 }), white = mat(0xf3ece0), whiteIn = mat(0xf3ece0, { snow: 0 }), stone = mat(0x8c8580, { snow: .6 }), wood = mat(0x9b7552), green = mat(0x235240, { snow: 0, roughness: .5 });
+const red = mat(color('house', 0xa63c34), { siding: true, snow: 0 }), white = mat(0xf3ece0), whiteIn = mat(0xf3ece0, { snow: 0 }), stone = mat(0x8c8580, { snow: .6 }), wood = mat(0x9b7552), green = mat(color('door', 0x235240), { snow: 0, roughness: .5 });
 const glowPane = new THREE.MeshBasicMaterial({ color: C(0xffc36b).lerp(C(0x9cb3bd), 1 - Math.min(1, S.glow + .25)) });
 const RIDGE = 5.2, A = Math.atan2(2.2, 2.5);
 
@@ -478,7 +479,7 @@ const paneMat = new THREE.MeshBasicMaterial({ map: paneTex, color: C(0xaebcc4).l
 // Front door
 box(1.86, 2.36, .08, whiteIn, 1.55, 1.52, 2.53); box(2, .1, .18, white, 1.55, 2.74, 2.57); box(1.92, .06, .12, whiteIn, 1.55, 2.66, 2.56);
 box(1.02, 2.06, .1, green, 1.55, 1.4, 2.57); box(1.12, .05, .2, plain(0x6b4b34), 1.55, .39, 2.66);
-const greenLt = mat(0x2d6650, { snow: 0, roughness: .4 }), greenDk = mat(0x173a2c, { snow: 0, roughness: .5 });
+const greenLt = mat(edits.door ? C(edits.door).lerp(C(0xffffff), .1) : 0x2d6650, { snow: 0, roughness: .4 }), greenDk = mat(edits.door ? C(edits.door).multiplyScalar(.5) : 0x173a2c, { snow: 0, roughness: .5 });
 for (const [y, h] of [[.84, .6], [1.52, .56]]) for (const x of [-.235, .235]) { box(.38, h, .02, greenDk, 1.55 + x, y, 2.62); box(.31, h - .07, .035, greenLt, 1.55 + x, y, 2.625); box(.23, h - .16, .05, green, 1.55 + x, y, 2.625); }
 { const arch = new THREE.Shape(); arch.moveTo(-.4, 0); arch.lineTo(.4, 0); arch.absarc(0, 0, .4, 0, Math.PI); add(new THREE.ExtrudeGeometry(arch, { depth: .025, bevelEnabled: false }), greenDk, 1.55, 1.92, 2.61); const a2 = new THREE.Shape(); a2.absarc(0, 0, .34, 0, Math.PI); a2.lineTo(-.34, 0); add(new THREE.ShapeGeometry(a2, 24), glowPane, 1.55, 1.95, 2.65); for (const a of [.52, 1.05, 1.57, 2.09, 2.62]) { const b = box(.34, .02, .02, greenLt, 1.55 + Math.cos(a) * .17, 1.95 + Math.sin(a) * .17, 2.655); b.rotation.z = a; } }
 for (const s of [-1, 1]) { box(.2, 1.5, .03, paneMat, 1.55 + s * .7, 1.62, 2.58); for (const y of [1.25, 1.62, 2]) box(.2, .025, .03, whiteIn, 1.55 + s * .7, y, 2.6); box(.22, .5, .04, whiteIn, 1.55 + s * .7, .62, 2.58); }
@@ -768,6 +769,7 @@ else particles(falling[0], () => { const k = C(season === 'summer' ? 0xffffff : 
 
 /* ------------------------------------------------------------------ family */
 const cast = FAMILY(winter || season === 'autumn'), kin = {}, people = [];
+for (const [n, k] of [['dada', 'dadaCoat'], ['boy', 'boyCoat'], ['girl', 'girlCoat']]) { const o = cast[n]; if (edits[k]) { o.coat = C(edits[k]); if (n !== 'boy') o.coat2 = C(edits[k]).multiplyScalar(.7); } o.hair = color('hair', o.hair); o.skin = color('skin', o.skin); }
 const soft = canvasTex(128, 128, x => { const g = x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, `rgba(${winter ? '58,78,130' : '20,24,14'},.62)`); g.addColorStop(1, `rgba(${winter ? '58,78,130' : '20,24,14'},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); });
 for (const [name, s, u] of [['dada', 7.2, 1.1], ['boy', 8.6, -.1], ['girl', 5.8, .35]]) {
   const P = makePerson(cast[name]); P.root.traverse(m => { m.castShadow = false; }); scene.add(P.root); const p = along(s, u);

@@ -6,6 +6,7 @@
 // is not in this repository: without the link, messages can't be read or sent.
 import { schnorr } from './lib/schnorr.min.js';
 import { readMood, peaceMessage, checkKey } from './helper.js?v=9';
+import { clean as cleanEdits, load as loadEdits, store as storeEdits } from './edits.js?v=13';
 
 const RELAYS = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.snort.social', 'wss://relay.ditto.pub', 'wss://offchain.pub'];
 const KIND = 30078, HISTORY = 400;
@@ -33,7 +34,8 @@ document.body.insertAdjacentHTML('beforeend', `
       <button id="closeChat" type="button" aria-label="Close chat">×</button>
     </div>
     <div class="chat-room" hidden>
-      <div class="chat-bar"><p id="chatStatus" role="status"></p><button id="helperButton" type="button" aria-expanded="false" aria-controls="helperPanel">Mrs. Claus</button></div>
+      <div class="chat-bar"><p id="chatStatus" role="status"></p><button id="clearChat" type="button" aria-expanded="false" aria-controls="clearAsk">Clear</button><button id="helperButton" type="button" aria-expanded="false" aria-controls="helperPanel">Mrs. Claus</button></div>
+      <div id="clearAsk" role="group" aria-labelledby="clearWords" hidden><p id="clearWords">Clear the whole conversation for both of you? This can’t be undone.</p><button id="clearYes" type="button">Clear it</button><button id="clearNo" type="button">Keep it</button></div>
       <section id="helperPanel" aria-label="Mrs. Claus" hidden>
         <p><b>Mrs. Claus is an AI peacemaker.</b> She notices when a conversation gets tense and offers a calm next step. She doesn’t take sides.</p>
         <button id="helpNow" class="gold" type="button">Ask her to step in now</button>
@@ -44,7 +46,6 @@ document.body.insertAdjacentHTML('beforeend', `
           <div class="pair"><input id="geminiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Paste a Gemini API key" aria-label="Gemini API key"><button type="submit">Connect</button></div>
           <button id="geminiOff" class="plain" type="button">Disconnect Gemini</button>
         </form>
-        <div class="clear"><button id="clearChat" class="plain" type="button">Clear the conversation</button><p class="fine">It also clears by itself every Sunday night at midnight.</p></div>
         <button id="helperBack" class="plain" type="button">Back to the chat</button>
       </section>
       <ol id="messages" role="log" aria-label="Messages" tabindex="0"></ol>
@@ -73,6 +74,9 @@ if (secret) { store.set('family-key', secret); history.replaceState(null, '', lo
 const NAME_BOX = 'UuV290TH5CWERSoCDcigJpedVF+3NsnXAsfN6sPPSSSkq5NRGpJzm6DNE6aRC2u87WhpeJHcyNA=';
 async function useNames() {
   try { const raw = unb64(NAME_BOX); Object.assign(NAMES, JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, keys.aes, raw.slice(12))))); } catch { return; }
+  nameTags();
+}
+function nameTags() {
   $('chatTitle').textContent = `${NAMES.mom} & ${NAMES.dad}’s chat`; field.placeholder = `Message ${NAMES[other]}`; field.setAttribute('aria-label', field.placeholder);
 }
 
@@ -82,7 +86,7 @@ async function unlock() {
   keys = { sk, pk: hex(schnorr.getPublicKey(sk)), aes }; cache = 'family-chat-' + keys.pk.slice(0, 12);
   await useNames();
   messages = new Map(store.get(cache, []).map(m => [m.id, m])); outbox = store.get(cache + '-outbox', []);
-  purge(); dialog.querySelector('.chat-room').hidden = false; $('keyForm').hidden = true; draw(true); RELAYS.forEach(connect); status();
+  settings(); purge(); dialog.querySelector('.chat-room').hidden = false; $('keyForm').hidden = true; draw(true); RELAYS.forEach(connect); status();
 }
 async function sign(kind, tags, content) {
   const e = { pubkey: keys.pk, created_at: Math.floor(Date.now() / 1000), kind, tags, content };
@@ -94,7 +98,7 @@ async function open(e) { // check the signature, then decrypt
   if (id !== e.id || !schnorr.verify(bytes(e.sig), bytes(id), bytes(e.pubkey))) return null;
   const raw = unb64(e.content), m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, keys.aes, raw.slice(12))));
   if (!NAMES[m.from] || typeof m.text !== 'string' || !Number.isFinite(m.at)) return null;
-  const got = { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at }; if (['set', 'break'].includes(m.type)) got.type = m.type; if (typeof m.on === 'boolean') got.on = m.on; if (Number.isFinite(m.clear)) got.clear = Math.min(m.clear, Date.now()); if (typeof m.key === 'string') got.key = m.key.slice(0, 300); if (m.serious) got.serious = true; return got;
+  const got = { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at }; if (['set', 'break'].includes(m.type)) got.type = m.type; if (typeof m.on === 'boolean') got.on = m.on; if (Number.isFinite(m.clear)) got.clear = Math.min(m.clear, Date.now()); if (m.edit && ['mom', 'dad'].includes(m.edit.who)) got['edit-' + m.edit.who] = cleanEdits(m.edit.page); if (typeof m.names?.mom === 'string' && typeof m.names?.dad === 'string') got.names = { mom: m.names.mom.slice(0, 24), dad: m.names.dad.slice(0, 24) }; if (typeof m.key === 'string') got.key = m.key.slice(0, 300); if (m.serious) got.serious = true; return got;
 }
 
 /* ------------------------------------------------------------------ relays */
@@ -118,7 +122,7 @@ function connect(url) {
 const wake = () => { if (keys && !document.hidden) RELAYS.forEach(u => { sockets.get(u).wait = 1500; connect(u); }); };
 document.addEventListener('visibilitychange', wake); addEventListener('online', wake);
 
-const save = () => { const all = sorted(), kept = [...all.filter(m => m.type === 'set').slice(-20), ...all.filter(m => m.type !== 'set').slice(-HISTORY)]; store.set(cache, kept); store.set(cache + '-outbox', outbox); };
+const save = () => { const all = sorted(), last = ['on', 'key', 'clear', 'names', 'edit-mom', 'edit-dad'].map(k => all.filter(m => m.type === 'set' && m[k] !== undefined).at(-1)), kept = [...all.filter(m => m.type === 'set' && last.includes(m)), ...all.filter(m => m.type !== 'set').slice(-HISTORY)]; store.set(cache, kept); store.set(cache + '-outbox', outbox); };
 const sorted = () => [...messages.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
 
 // The conversation clears itself every Sunday night at midnight, New York time (1 am in summer),
@@ -133,14 +137,14 @@ function forget(ids) { // ask the relays to delete their copies too
 }
 function purge() { const gone = [...messages.values()].filter(old).map(m => m.id); if (!gone.length) return; gone.forEach(i => messages.delete(i)); outbox = outbox.filter(e => !gone.includes(e.id)); save(); forget(gone); draw(); }
 setInterval(() => keys && purge(), 30e3);
-function receive(m) { if (old(m)) { forget([m.id]); return; } const mine = messages.get(m.id); if (mine && !mine.waiting) return; messages.set(m.id, m); outbox = outbox.filter(e => e.id !== m.id); save(); draw(); if (m.clear) purge(); }
+function receive(m) { if (old(m)) { forget([m.id]); return; } const mine = messages.get(m.id); if (mine && !mine.waiting) return; messages.set(m.id, m); outbox = outbox.filter(e => e.id !== m.id); save(); if (m.type === 'set') settings(); draw(); if (m.clear) purge(); }
 function delivered(id) { const m = messages.get(id); if (!m?.waiting) return; delete m.waiting; outbox = outbox.filter(e => e.id !== id); save(); draw(); }
 async function send(text, extra = {}, from = me) {
   const at = Date.now(), iv = crypto.getRandomValues(new Uint8Array(12));
   const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.aes, enc.encode(JSON.stringify({ from, text, at, ...extra }))));
   const all = new Uint8Array(12 + body.length); all.set(iv); all.set(body, 12);
   const e = await sign(KIND, [['d', hex(crypto.getRandomValues(new Uint8Array(16)))], ...(extra.type === 'set' ? [] : [['expiration', String((weekStart() + WEEK) / 1000)]])], b64(all));
-  messages.set(e.id, { id: e.id, from, text, at, ...extra, waiting: true }); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
+  const mine = { id: e.id, from, text, at, ...extra, waiting: true }; if (extra.edit) { mine['edit-' + extra.edit.who] = extra.edit.page; delete mine.edit; } messages.set(e.id, mine); if (extra.type === 'set') settings(); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
 }
 
 /* -------------------------------------------------------------- Mrs. Claus */
@@ -149,6 +153,12 @@ const talk = () => sorted().filter(m => !m.type && m.from !== 'helper'), lastHel
 const setting = k => sorted().filter(m => m.type === 'set' && m[k] !== undefined).at(-1)?.[k];
 const helperOn = () => setting('on') ?? true, geminiKey = () => setting('key') || '';
 window.familyGemini = { key: () => keys ? geminiKey() : '' };   // the Apps tablet uses the same key
+// Edits to either page, and the chat names, travel the same private way
+function settings() {
+  const n = setting('names'); if (n?.mom && n?.dad) { Object.assign(NAMES, n); nameTags(); }
+  let news = false; for (const w of ['mom', 'dad']) { const e = setting('edit-' + w); if (e && e.at > loadEdits(w).at) { storeEdits(e, w); news = true; } } if (news) dispatchEvent(new Event('family-edits'));
+}
+window.familyEdits = { ready: () => !!keys, names: () => ({ mom: NAMES.mom, dad: NAMES.dad }), share: (w, page) => send('', { type: 'set', edit: { who: w, page } }), rename: (mom, dad) => send('', { type: 'set', names: { mom, dad } }) };
 let thinking = false, timer;
 async function stepIn(asked) {
   if (thinking || (!asked && !helperOn())) return;
@@ -208,13 +218,10 @@ $('geminiForm').addEventListener('submit', async e => {
 });
 $('geminiOff').addEventListener('click', () => send('', { type: 'set', key: '' }));
 
-// Clearing takes two presses, because it can't be undone
-let sure;
-$('clearChat').addEventListener('click', async () => {
-  const b = $('clearChat'); clearTimeout(sure);
-  if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Press again to clear it for both of you. This can’t be undone.'; sure = setTimeout(() => { delete b.dataset.sure; b.textContent = 'Clear the conversation'; }, 6000); return; }
-  delete b.dataset.sure; b.textContent = 'Clear the conversation'; await send('', { type: 'set', clear: Date.now() }); purge(); show(false);
-});
+// Clearing asks first, because it can't be undone
+const askClear = on => { $('clearAsk').hidden = !on; $('clearChat').setAttribute('aria-expanded', on); };
+$('clearChat').addEventListener('click', () => { askClear($('clearAsk').hidden); if (!$('clearAsk').hidden) $('clearNo').focus(); }); $('clearNo').addEventListener('click', () => { askClear(false); $('clearChat').focus(); });
+$('clearYes').addEventListener('click', async () => { askClear(false); show(false); stopBreathing(); await send('', { type: 'set', clear: Date.now() }); purge(); field.focus(); });
 
 // One minute of slow breathing: in for 4 seconds, out for 6
 let breath;
@@ -228,7 +235,7 @@ $('breatheStop').addEventListener('click', stopBreathing);
 $('keyForm').addEventListener('submit', e => { e.preventDefault(); const code = codeIn($('keyText').value.trim()); if (!code) { $('keyError').textContent = 'That doesn’t look like the family link. Copy the whole link and paste it again.'; return; } secret = code; store.set('family-key', code); unlock(); });
 const clean = () => location.pathname + location.search;
 function sync() { const on = location.hash === '#chat'; if (on && !dialog.open) { dialog.showModal(); draw(true); (keys ? field : $('keyText')).focus(); } else if (!on && dialog.open) dialog.close(); }
-dialog.addEventListener('close', () => { if (keys) show(false); stopBreathing(); if (location.hash === '#chat') { history.replaceState(null, '', clean()); dispatchEvent(new Event('hashchange')); } });
+dialog.addEventListener('close', () => { if (keys) show(false); askClear(false); stopBreathing(); if (location.hash === '#chat') { history.replaceState(null, '', clean()); dispatchEvent(new Event('hashchange')); } });
 dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 $('closeChat').addEventListener('click', () => dialog.close());
 addEventListener('hashchange', () => { const code = location.hash.startsWith('#family=') && codeIn(location.hash); if (code) { store.set('family-key', code); location.replace(clean()); return; } sync(); });

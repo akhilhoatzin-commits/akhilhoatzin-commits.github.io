@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../mothers-christmas/lib/OrbitControls.js';
 import { mergeGeometries, mergeVertices } from '../mothers-christmas/lib/BufferGeometryUtils.js';
+import { edits, color } from '../mothers-christmas/edits.js?v=13';
 
 /* ------------------------------------------------------------------ season */
 // The season comes from today's date. To preview one, add ?season=spring
 // (or summer, autumn, winter) to the end of the address.
 const now = new Date(), month = now.getMonth();
-const asked = new URLSearchParams(location.search).get('season');
+const asked = new URLSearchParams(location.search).get('season') ?? edits.season;
 const SEASONS = {
   winter: {
     greeting: 'Happy winter, Dada',
@@ -42,7 +43,7 @@ const season = Object.hasOwn(SEASONS, asked ?? '') ? asked
 const S = SEASONS[season];
 const winter = season === 'winter';
 // Lights, wreath and tree stay up from December 1 to January 6.
-const christmas = winter && (asked === 'winter' || month === 11 || (month === 0 && now.getDate() <= 6));
+const christmas = winter && edits.christmas !== 'off' && (asked === 'winter' || edits.christmas === 'on' || month === 11 || (month === 0 && now.getDate() <= 6));
 document.documentElement.dataset.season = season;
 const greeting = christmas ? 'Merry Christmas, Dada' : S.greeting;
 document.getElementById('greeting').textContent = greeting;
@@ -440,7 +441,7 @@ const WL = -1.8, WR = 1.8, WB = .85, WT = 2.85, RY = 3.86, RR = .4;
   const glass = add(new THREE.PlaneGeometry(3.6, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .04, roughness: .05, depthWrite: false }), 0, 1.85, -.1, g); glass.castShadow = false;
   if (winter) { const cold = new THREE.MeshStandardMaterial({ color: 0xe6eeff, emissive: 0x7f92c8, emissiveIntensity: .45, roughness: 1 }); add(snowPillow(3.6, .16, .14), cold, 0, WB + .04, -.15, g); for (const x of [-1.2, 0, 1.2]) add(snowPillow(1.12, .1, .05), cold, x, 2.36, -.14, g); }
   // Curtains on a brass rod
-  const fabric = plain(cosy ? accent[0] : 0xf4ead6, .95); fabric.side = THREE.DoubleSide;
+  const fabric = plain(color('curtains', cosy ? accent[0] : 0xf4ead6), .95); fabric.side = THREE.DoubleSide;
   const rod = add(new THREE.CylinderGeometry(.022, .022, 5.3, 12).rotateZ(Math.PI / 2), brass, 0, 3.02, .2, g); for (const e of [-1, 1]) add(new THREE.SphereGeometry(.05, 14, 10), brass, e * 2.68, 3.02, .2, g);
   for (const e of [-1, 1]) {
     const c = new THREE.PlaneGeometry(.68, 2.92, 60, 30), p = c.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i), tie = 1 - .45 * Math.exp(-(((y + .35) / .42) ** 2)); p.setXYZ(i, x * tie + e * .34 * (1 - tie), y, .05 * Math.sin(x * 52) * (.6 + .4 * tie)); } c.computeVertexNormals();
@@ -616,7 +617,7 @@ function playCatch(t) {
   box(.22, .025, .16, plain(0x2f5a78, .7), -.02, .397, -.16, g).rotation.y = .2; box(.2, .025, .15, plain(0xa33b36, .7), -.02, .422, -.16, g).rotation.y = -.1;
 }
 { // Dad's armchair by the fire, with a side table
-  const g = group(2.95, 0, .15); g.rotation.y = -.95; const lea = plain(0x7c3f27, .5), pad = (x, y, z, w, h, d) => { const m = add(pebble, lea, x, y, z, g); m.scale.set(w / 2, h / 2, d / 2); return m; };
+  const g = group(2.95, 0, .15); g.rotation.y = -.95; const lea = plain(color('chair', 0x7c3f27), .5), pad = (x, y, z, w, h, d) => { const m = add(pebble, lea, x, y, z, g); m.scale.set(w / 2, h / 2, d / 2); return m; };
   pad(0, .24, 0, .86, .28, .8); pad(0, .43, .06, .62, .18, .66); pad(0, .72, -.32, .84, .92, .22); for (const e of [-1, 1]) { pad(e * .41, .46, .02, .19, .42, .8); add(lathe([[0, 0], [.02, 0], [.035, .11], [0, .11]], 12), darkOak, e * .34, 0, .32, g); add(lathe([[0, 0], [.02, 0], [.035, .11], [0, .11]], 12), darkOak, e * .34, 0, -.3, g); }
   const buttons = []; for (const y of [.75, .95]) for (const x of [-.24, -.08, .08, .24]) add(new THREE.SphereGeometry(.014, 8, 6), brass, x, y, -.205, g); const cu = add(pebble, plain(accent[1], 1), .05, .64, -.12, g); cu.scale.set(.17, .16, .06); cu.rotation.set(-.3, .1, .2);
   const t = group(3.95, 0, -.75); add(new THREE.CylinderGeometry(.24, .24, .03, 32), oak, 0, .58, 0, t); add(lathe([[.12, 0], [.03, .05], [.025, .3], [.04, .4], [.03, .57]], 16), oak, 0, 0, 0, t);
