@@ -98,7 +98,7 @@ async function open(e) { // check the signature, then decrypt
   if (id !== e.id || !schnorr.verify(bytes(e.sig), bytes(id), bytes(e.pubkey))) return null;
   const raw = unb64(e.content), m = JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(0, 12) }, keys.aes, raw.slice(12))));
   if (!NAMES[m.from] || typeof m.text !== 'string' || !Number.isFinite(m.at)) return null;
-  const got = { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at }; if (['set', 'break'].includes(m.type)) got.type = m.type; if (typeof m.on === 'boolean') got.on = m.on; if (Number.isFinite(m.clear)) got.clear = Math.min(m.clear, Date.now()); if (m.edit && ['mom', 'dad'].includes(m.edit.who)) got['edit-' + m.edit.who] = cleanEdits(m.edit.page); if (typeof m.names?.mom === 'string' && typeof m.names?.dad === 'string') got.names = { mom: m.names.mom.slice(0, 24), dad: m.names.dad.slice(0, 24) }; if (typeof m.key === 'string') got.key = m.key.slice(0, 300); if (m.serious) got.serious = true; return got;
+  const got = { id: e.id, from: m.from, text: m.text.slice(0, 1000), at: m.at }; if (['set', 'break'].includes(m.type)) got.type = m.type; if (typeof m.on === 'boolean') got.on = m.on; if (Number.isFinite(m.clear)) got.clear = Math.min(m.clear, Date.now()); if (m.edit && ['mom', 'dad'].includes(m.edit.who)) got['edit-' + m.edit.who] = cleanEdits(m.edit.page); if (m.notes && ['mom', 'dad'].includes(m.notes.who) && Array.isArray(m.notes.list?.items)) got['notes-' + m.notes.who] = { at: Math.min(+m.notes.list.at || 0, Date.now()), items: m.notes.list.items.slice(0, 60).map(i => ({ text: String(i?.text ?? '').slice(0, 200), done: !!i?.done })) }; if (typeof m.names?.mom === 'string' && typeof m.names?.dad === 'string') got.names = { mom: m.names.mom.slice(0, 24), dad: m.names.dad.slice(0, 24) }; if (typeof m.key === 'string') got.key = m.key.slice(0, 300); if (m.serious) got.serious = true; return got;
 }
 
 /* ------------------------------------------------------------------ relays */
@@ -122,7 +122,7 @@ function connect(url) {
 const wake = () => { if (keys && !document.hidden) RELAYS.forEach(u => { sockets.get(u).wait = 1500; connect(u); }); };
 document.addEventListener('visibilitychange', wake); addEventListener('online', wake);
 
-const save = () => { const all = sorted(), last = ['on', 'key', 'clear', 'names', 'edit-mom', 'edit-dad'].map(k => all.filter(m => m.type === 'set' && m[k] !== undefined).at(-1)), kept = [...all.filter(m => m.type === 'set' && last.includes(m)), ...all.filter(m => m.type !== 'set').slice(-HISTORY)]; store.set(cache, kept); store.set(cache + '-outbox', outbox); };
+const save = () => { const all = sorted(), last = ['on', 'key', 'clear', 'names', 'edit-mom', 'edit-dad', 'notes-mom', 'notes-dad'].map(k => all.filter(m => m.type === 'set' && m[k] !== undefined).at(-1)), kept = [...all.filter(m => m.type === 'set' && last.includes(m)), ...all.filter(m => m.type !== 'set').slice(-HISTORY)]; store.set(cache, kept); store.set(cache + '-outbox', outbox); };
 const sorted = () => [...messages.values()].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
 
 // The conversation clears itself every Sunday night at midnight, New York time (1 am in summer),
@@ -144,7 +144,7 @@ async function send(text, extra = {}, from = me) {
   const body = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, keys.aes, enc.encode(JSON.stringify({ from, text, at, ...extra }))));
   const all = new Uint8Array(12 + body.length); all.set(iv); all.set(body, 12);
   const e = await sign(KIND, [['d', hex(crypto.getRandomValues(new Uint8Array(16)))], ...(extra.type === 'set' ? [] : [['expiration', String((weekStart() + WEEK) / 1000)]])], b64(all));
-  const mine = { id: e.id, from, text, at, ...extra, waiting: true }; if (extra.edit) { mine['edit-' + extra.edit.who] = extra.edit.page; delete mine.edit; } messages.set(e.id, mine); if (extra.type === 'set') settings(); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
+  const mine = { id: e.id, from, text, at, ...extra, waiting: true }; if (extra.edit) { mine['edit-' + extra.edit.who] = extra.edit.page; delete mine.edit; } if (extra.notes) { mine['notes-' + extra.notes.who] = JSON.parse(JSON.stringify(extra.notes.list)); delete mine.notes; } messages.set(e.id, mine); if (extra.type === 'set') settings(); outbox.push(e); save(); draw(true); sockets.forEach(s => s.say?.('EVENT', e)); status();
 }
 
 /* -------------------------------------------------------------- Mrs. Claus */
@@ -156,8 +156,9 @@ window.familyGemini = { key: () => keys ? geminiKey() : '' };   // the Apps tabl
 // Edits to either page, and the chat names, travel the same private way
 function settings() {
   const n = setting('names'); if (n?.mom && n?.dad) { Object.assign(NAMES, n); nameTags(); }
-  let news = false; for (const w of ['mom', 'dad']) { const e = setting('edit-' + w); if (e && e.at > loadEdits(w).at) { storeEdits(e, w); news = true; } } if (news) dispatchEvent(new Event('family-edits'));
+  let news = false; for (const w of ['mom', 'dad']) { const e = setting('edit-' + w); if (e && e.at > loadEdits(w).at) { storeEdits(e, w); news = true; } } if (news) dispatchEvent(new Event('family-edits')); dispatchEvent(new Event('family-notes'));
 }
+window.familyNotes = { ready: () => !!keys, get: w => setting('notes-' + w), share: (w, list) => send('', { type: 'set', notes: { who: w, list } }) };
 window.familyEdits = { ready: () => !!keys, names: () => ({ mom: NAMES.mom, dad: NAMES.dad }), share: (w, page) => send('', { type: 'set', edit: { who: w, page } }), rename: (mom, dad) => send('', { type: 'set', names: { mom, dad } }) };
 let thinking = false, timer;
 async function stepIn(asked) {

@@ -2,7 +2,7 @@
 const KEY = document.documentElement.dataset.who === 'dad' ? 'santas-list-dad' : 'santas-list';
 const dialog = document.getElementById('list'), items = document.getElementById('items'), form = document.getElementById('addForm'), field = document.getElementById('newItem');
 const count = document.getElementById('count'), clear = document.getElementById('clearDone');
-const links = { home: document.getElementById('homeLink'), list: document.getElementById('listLink'), chat: document.getElementById('chatLink'), apps: document.getElementById('appsLink'), edit: document.getElementById('editLink') };
+const links = { home: document.getElementById('homeLink'), list: document.getElementById('listLink'), chat: document.getElementById('chatLink'), apps: document.getElementById('appsLink'), suggestions: document.getElementById('suggestLink') };
 
 let list = [];
 try { const saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(saved)) list = saved.filter(i => i && typeof i.text === 'string').map(i => ({ text: i.text, done: !!i.done })); } catch { /* start empty */ }
