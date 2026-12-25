@@ -5,7 +5,7 @@
 // a key that comes from the family's private link. The key is never uploaded and
 // is not in this repository: without the link, messages can't be read or sent.
 import { schnorr } from './lib/schnorr.min.js';
-import { readMood, peaceMessage, checkKey } from './helper.js?v=6';
+import { readMood, peaceMessage, checkKey } from './helper.js?v=9';
 
 const RELAYS = ['wss://relay.damus.io', 'wss://relay.primal.net', 'wss://nos.lol', 'wss://relay.snort.social', 'wss://relay.ditto.pub', 'wss://offchain.pub'];
 const KIND = 30078, HISTORY = 400;
@@ -148,6 +148,7 @@ async function send(text, extra = {}, from = me) {
 const talk = () => sorted().filter(m => !m.type && m.from !== 'helper'), lastHelp = () => sorted().filter(m => m.from === 'helper').at(-1);
 const setting = k => sorted().filter(m => m.type === 'set' && m[k] !== undefined).at(-1)?.[k];
 const helperOn = () => setting('on') ?? true, geminiKey = () => setting('key') || '';
+window.familyGemini = { key: () => keys ? geminiKey() : '' };   // the Apps tablet uses the same key
 let thinking = false, timer;
 async function stepIn(asked) {
   if (thinking || (!asked && !helperOn())) return;

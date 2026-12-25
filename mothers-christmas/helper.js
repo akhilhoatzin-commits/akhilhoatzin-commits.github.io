@@ -47,16 +47,18 @@ const LATER = ['A real break would help now. Take at least 20 minutes, do someth
 const some = a => a[Math.floor(Math.random() * a.length)];
 const builtIn = (mood, again) => [some(OPEN), mood.topics.length && !again ? `It sounds like ${mood.topics[0]} may be weighing on you both.` : '', some(again || mood.level === 'very heated' ? LATER : FIRST)].filter(Boolean).join(' ');
 
-async function ask(key, prompt) {
+async function ask(key, prompt, contents = [{ role: 'user', parts: [{ text: prompt }] }]) {
   let last = 0;
   for (const model of MODELS) {
-    let r; try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }), signal: AbortSignal.timeout(20000) }); } catch { last = 0; continue; }
+    let r; try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents }), signal: AbortSignal.timeout(20000) }); } catch { last = 0; continue; }
     last = r.status; if (r.status === 400 || r.status === 401 || r.status === 403) break;
     if (!r.ok) continue;
     const text = ((await r.json()).candidates?.[0]?.content?.parts ?? []).filter(p => !p.thought).map(p => p.text ?? '').join('').trim(); if (text) return { text };
   }
   return { error: last };
 }
+// A normal back-and-forth with Gemini, for the Apps tablet on Mama's page
+export const converse = (key, talk) => ask(key, '', talk.map((m, i) => ({ role: m.role, parts: [{ text: (i ? '' : 'Answer briefly, in plain text without Markdown.\n\n') + m.text }] })));
 export const checkKey = key => ask(key, 'Reply with the single word: ready');
 
 export async function peaceMessage(key, mood, again) {
